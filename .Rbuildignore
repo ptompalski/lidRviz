@@ -1,0 +1,8 @@
+^\.Rprofile$
+^renv$
+^renv\.lock$
+^scripts$
+^docs$
+^instructions\.md$
+^data$
+^output$
