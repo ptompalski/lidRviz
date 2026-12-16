@@ -43,7 +43,7 @@ Use the approved mild-perspective render as the visual baseline when building th
 - **Projection:** Mild perspective rather than orthographic, starting at **151° azimuth** and **31° elevation**. The prototype uses a field of view of about **14.25°** and matches orthographic scale at the plot centre.
 - **Shading:** Multiscale Eye-Dome Lighting (**EDL strength 18**) on the cloud only, using camera-linear depth. Keep the white background, subtle rear grid, and labelled metre axes unshaded.
 
-Use the local [plot_2048 render](output/las-perspective/broadleaf/plot_2048/eye-dome/viridis-perspective.png) as a visual reference. The reproducible R prototype is `scripts/16_render_eye_dome.R --perspective`; see the [README](README.md#prf002-eye-dome-lighting) for the batch settings. This records the starting package defaults, not a change to the experimental scripts.
+Use the local [plot_2048 render](output/las-perspective/broadleaf/plot_2048/eye-dome/viridis-perspective.png) as a visual reference. The reproducible R prototype is `scripts/16_render_eye_dome.R --perspective`; see the [experiment notes](docs/experiments.md#prf002-eye-dome-lighting) for the batch settings. This records the starting package defaults, not a change to the experimental scripts.
 
 ## 3. Current task
 

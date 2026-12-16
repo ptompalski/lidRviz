@@ -2,19 +2,19 @@
 
 ## PRF002 orthographic rayshader with depth edges
 
-The [orthographic comparison](../README.md#prf002-orthographic-rayshader-with-depth-edges) uses the same soft high light as the perspective render and the same camera and axes as the earlier orthographic figures. All 6,427 returns are rendered as 0.22 m spheres, with either Viridis or a uniform gray base color. A separate ray-traced depth pass uses those same spheres and camera. The depth-edge pass darkens a return where a nearby image pixel contains a closer return. It does not change opacity, the grid, or the axes.
+The [orthographic comparison](experiments.md#prf002-orthographic-rayshader-with-depth-edges) uses the same soft high light as the perspective render and the same camera and axes as the earlier orthographic figures. All 6,427 returns are rendered as 0.22 m spheres, with either Viridis or a uniform gray base color. A separate ray-traced depth pass uses those same spheres and camera. The depth-edge pass darkens a return where a nearby image pixel contains a closer return. It does not change opacity, the grid, or the axes.
 
 The depth edges are easier to see in gray, where they add contrast around overlapping returns. They do not clearly separate individual trees throughout the plot.
 
 ## PRF002 with rayshader lighting
 
-The [static perspective comparison](../README.md#prf002-static-rayshader-perspective) matches the center camera of the motion experiment. `rayshader::render_highquality()` ray traces all 6,427 returns as 0.22 m spheres. The flat baseline uses emissive spheres that are not sampled as lights; the other panels use diffuse spheres, uniform ambient fill, and one broad area light. The rear grid and axes are kept out of the lighting calculation.
+The [static perspective comparison](experiments.md#prf002-static-rayshader-perspective) matches the center camera of the motion experiment. `rayshader::render_highquality()` ray traces all 6,427 returns as 0.22 m spheres. The flat baseline uses emissive spheres that are not sampled as lights; the other panels use diffuse spheres, uniform ambient fill, and one broad area light. The rear grid and axes are kept out of the lighting calculation.
 
 The soft high light adds visible relief to the crowns. Lower side lighting makes the shading more directional but also darkens the understory. Neither clearly separates foreground and background trees; much of the visible relief is shading on the point spheres themselves. Use the unshaded panel when matching visible colors to the height legend matters.
 
 ## PRF002 with motion parallax
 
-The [perspective experiment](../README.md#prf002-perspective-and-motion-parallax) keeps all 6,427 returns and the same meter axes and Viridis scale. The elevated camera slides 18 m sideways at fixed focal length while looking at the center of the plot frame. Each disk retains its 0.22 m radius; nearer returns appear larger and move farther across the image than distant ones. The renderer does not fade, shade, or fill in the cloud. This gives a motion cue for depth, not a reconstruction of an eye-level walk or of stems that the sensor did not capture.
+The [perspective experiment](experiments.md#prf002-perspective-and-motion-parallax) keeps all 6,427 returns and the same meter axes and Viridis scale. The elevated camera slides 18 m sideways at fixed focal length while looking at the center of the plot frame. Each disk retains its 0.22 m radius; nearer returns appear larger and move farther across the image than distant ones. The renderer does not fade, shade, or fill in the cloud. This gives a motion cue for depth, not a reconstruction of an eye-level walk or of stems that the sensor did not capture.
 
 ## PRF002 with 3D axes
 
@@ -30,7 +30,7 @@ At the same display size, the 80 m Megaplot crop compressed too much structure i
 
 Ground-class returns are centered near 0 m, so the existing Z values were used as heights. The LAS files have no declared CRS; no CRS was assumed or assigned. `lidR` reports inconsistent return-number fields in PRF001 and PRF002. Those fields are not used in the figures, and the original files were not edited.
 
-The overviews use rayvertex SSAO. The 16° view separates the vertical layers; a 32° companion view opens up the crown groups in PRF003. The per-plot comparisons put SSAO next to the identical unshaded mesh. Here its darkening is modest: plot framing, viewpoint and the larger marks change readability more than the lighting method. A visible gap in the cloud is not filled by geometry or interpolated as a surface. See the [README](../README.md#render-the-three-plot-level-examples) for local figure paths and reproduction commands.
+The overviews use rayvertex SSAO. The 16° view separates the vertical layers; a 32° companion view opens up the crown groups in PRF003. The per-plot comparisons put SSAO next to the identical unshaded mesh. Here its darkening is modest: plot framing, viewpoint and the larger marks change readability more than the lighting method. A visible gap in the cloud is not filled by geometry or interpolated as a surface. See the [experiment notes](experiments.md#render-the-three-plot-level-examples) for local figure paths and reproduction commands.
 
 ## Initial Megaplot findings
 
