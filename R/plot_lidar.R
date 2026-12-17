@@ -5,7 +5,7 @@
 #' Lighting uses camera-linear depth to shade the point layer without shading
 #' the axes or background.
 #'
-#' @param cloud A \pkg{lidR} LAS object or a data frame with finite numeric
+#' @param data A \pkg{lidR} LAS object or a data frame with finite numeric
 #'   columns \code{X}, \code{Y}, and \code{Z}. Coordinates must be in metres
 #'   and \code{Z} must already be height above ground. Other columns can be
 #'   used to colour points without changing their positions.
@@ -48,11 +48,11 @@
 #'   heights. A constant attribute without explicit limits uses a middle
 #'   palette colour.
 #' @param points,camera,axes,lighting Optional reusable settings from
-#'   \code{\link{cloud_points}()}, \code{\link{cloud_camera}()},
-#'   \code{\link{cloud_axes}()}, and \code{\link{cloud_lighting}()}.
+#'   \code{\link{point_style}()}, \code{\link{camera_view}()},
+#'   \code{\link{axis_style}()}, and \code{\link{eye_dome}()}.
 #'   Non-NULL settings override their individual argument counterparts.
-#' @param guide An optional \code{\link{cloud_guide}()} for the point colours.
-#' @param facets Optional \code{\link{cloud_facets}()} settings to split the
+#' @param guide An optional \code{\link{color_guide}()} for the point colours.
+#' @param facets Optional \code{\link{facet_by}()} settings to split the
 #'   cloud into panels with shared frame, camera, and colour scale.
 #'
 #' @return A \pkg{grid} grob containing the rendered point cloud and plot
@@ -77,33 +77,33 @@
 #'   Z = c(0, 3, 6, 8),
 #'   tree_id = c(1L, 1L, 2L, 2L)
 #' )
-#' figure <- plot_cloud(cloud, resolution = 256)
+#' figure <- plot_lidar(data = cloud, resolution = 256)
 #' grid::grid.newpage()
 #' grid::grid.draw(figure)
-#' tree_figure <- plot_cloud(cloud, color_by = "tree_id",
+#' tree_figure <- plot_lidar(cloud, color_by = "tree_id",
 #'                           color_mode = "categorical", resolution = 256)
-#' comparison <- plot_cloud(
-#'   cloud, resolution = 256,
-#'   points = cloud_points(size_px = 4),
-#'   axes = cloud_axes(z_label = "Height (m)"),
-#'   guide = cloud_guide(title = "Height (m)"),
-#'   facets = cloud_facets("tree_id", ncol = 2)
+#' comparison <- plot_lidar(
+#'   data = cloud, resolution = 256,
+#'   points = point_style(size_px = 4),
+#'   axes = axis_style(z_label = "Height (m)"),
+#'   guide = color_guide(title = "Height (m)"),
+#'   facets = facet_by("tree_id", ncol = 2)
 #' )
 #' @export
-plot_cloud <- function(cloud, file = NULL, center = NULL, plot_width = NULL, zlim = NULL,
+plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim = NULL,
                        height_range = NULL, palette = NULL,
                        azimuth = 151, elevation = 31, point_px = 5L, edl_strength = 18,
                        resolution = 900L, color_by = "Z",
                        color_mode = c("auto", "continuous", "categorical"), color_range = NULL,
                        points = NULL, camera = NULL, axes = NULL, lighting = NULL,
                        guide = NULL, facets = NULL) {
-  data <- cloud_data(cloud)
-  check_cloud_component(points, "cloud_points", "points")
-  check_cloud_component(camera, "cloud_camera", "camera")
-  check_cloud_component(axes, "cloud_axes", "axes")
-  check_cloud_component(lighting, "cloud_lighting", "lighting")
-  check_cloud_component(guide, "cloud_guide", "guide")
-  check_cloud_component(facets, "cloud_facets", "facets")
+  data <- cloud_data(data)
+  check_cloud_component(points, "point_style", "points")
+  check_cloud_component(camera, "camera_view", "camera")
+  check_cloud_component(axes, "axis_style", "axes")
+  check_cloud_component(lighting, "eye_dome", "lighting")
+  check_cloud_component(guide, "color_guide", "guide")
+  check_cloud_component(facets, "facet_by", "facets")
   point_options <- merge_cloud_component(
     list(point_px = point_px, color_by = color_by, color_mode = color_mode,
          color_range = color_range, palette = palette), points
@@ -197,11 +197,11 @@ cloud_data <- function(cloud) {
   xyz <- c("X", "Y", "Z")
   if (!is.data.frame(cloud) || !all(xyz %in% names(cloud)) ||
       anyDuplicated(names(cloud)[names(cloud) %in% xyz])) {
-    stop("`cloud` must be a lidR LAS or a data frame with unique X, Y, and Z columns.",
+    stop("`data` must be a lidR LAS or a data frame with unique X, Y, and Z columns.",
          call. = FALSE)
   }
   count <- nrow(cloud)
-  if (count == 0L) stop("`cloud` contains no points.", call. = FALSE)
+  if (count == 0L) stop("`data` contains no points.", call. = FALSE)
   if (!all(vapply(xyz, function(name) finite_cloud_vector(cloud[[name]], count), logical(1)))) {
     stop("X, Y, and Z must be finite numeric vectors.", call. = FALSE)
   }

@@ -13,15 +13,15 @@
 #' @param ncol Number of columns for categorical keys. NULL uses enough
 #'   columns for at most 12 keys per column.
 #' @return A settings object for the \code{guide} argument of
-#'   \code{\link{plot_cloud}}.
+#'   \code{\link{plot_lidar}}.
 #' @export
-cloud_guide <- function(title = NULL, breaks = NULL, ncol = NULL) {
+color_guide <- function(title = NULL, breaks = NULL, ncol = NULL) {
   check_cloud_label(title, "title")
   if (!is.null(breaks) && !finite_cloud_vector(breaks, length(breaks))) {
     stop("`breaks` must be a finite numeric vector or NULL.", call. = FALSE)
   }
   if (!is.null(ncol)) check_cloud_number(ncol, "ncol", 1, Inf, whole = TRUE)
-  cloud_component("cloud_guide", title = title, breaks = breaks, ncol = ncol)
+  cloud_component("color_guide", title = title, breaks = breaks, ncol = ncol)
 }
 
 cloud_guide_grob <- function(scale, guide) {

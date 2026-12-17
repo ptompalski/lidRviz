@@ -11,21 +11,21 @@
 #' @param ncol Maximum number of panels per row. NULL chooses a roughly
 #'   square arrangement.
 #' @return A settings object for the \code{facets} argument of
-#'   \code{\link{plot_cloud}}.
+#'   \code{\link{plot_lidar}}.
 #' @export
-cloud_facets <- function(by, ncol = NULL) {
+facet_by <- function(by, ncol = NULL) {
   if (!is.character(by) || length(by) != 1L || is.na(by) || !nzchar(by)) {
     stop("`by` must be a single column name.", call. = FALSE)
   }
   if (!is.null(ncol)) check_cloud_number(ncol, "ncol", 1, Inf, whole = TRUE)
-  cloud_component("cloud_facets", by = by, ncol = ncol)
+  cloud_component("facet_by", by = by, ncol = ncol)
 }
 
 cloud_panel_groups <- function(data, facets) {
   if (is.null(facets)) return(NULL)
   by <- facets$by
   if (sum(names(data) == by, na.rm = TRUE) != 1L) {
-    stop(sprintf("Facet `by` must match one column in `cloud`; got '%s'.", by), call. = FALSE)
+    stop(sprintf("Facet `by` must match one column in `data`; got '%s'.", by), call. = FALSE)
   }
   x <- data[[by]]
   numeric_x <- is.numeric(x) && !is.complex(x)

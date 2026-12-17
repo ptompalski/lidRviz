@@ -6,7 +6,7 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
     stop("`color_by` must be a single column name.", call. = FALSE)
   }
   if (sum(names(data) == color_by, na.rm = TRUE) != 1L) {
-    stop(sprintf("`color_by` must match one column in `cloud`; got '%s'.", color_by),
+    stop(sprintf("`color_by` must match one column in `data`; got '%s'.", color_by),
          call. = FALSE)
   }
   values <- data[[color_by]]

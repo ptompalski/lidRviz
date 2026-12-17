@@ -31,10 +31,10 @@ cloud$treeID[cloud$Classification == 2L] <- NA_integer_
 panel_px <- 600L
 intensity_palette <- grDevices::grey(seq(0.15, 0.85, length.out = 128))
 panels <- list(
-  "Height above ground" = lidRviz::plot_cloud(cloud, plot_width = 30, resolution = panel_px),
-  "Tree ID" = lidRviz::plot_cloud(cloud, plot_width = 30, resolution = panel_px,
+  "Height above ground" = lidRviz::plot_lidar(cloud, plot_width = 30, resolution = panel_px),
+  "Tree ID" = lidRviz::plot_lidar(cloud, plot_width = 30, resolution = panel_px,
                                 color_by = "treeID", color_mode = "categorical"),
-  "Intensity" = lidRviz::plot_cloud(cloud, plot_width = 30, resolution = panel_px,
+  "Intensity" = lidRviz::plot_lidar(cloud, plot_width = 30, resolution = panel_px,
                                    color_by = "Intensity", palette = intensity_palette)
 )
 
@@ -56,33 +56,33 @@ grid::popViewport()
 invisible(grDevices::dev.off())
 ```
 
-`plot_cloud()` colours by height by default. Use `color_by` to select another
+`plot_lidar()` colours by height by default. Use `color_by` to select another
 column and `color_mode = "categorical"` for discrete numeric values such as
 tree IDs. Intensity uses a continuous greyscale from dark (low) to light (high).
 The function returns a `grid` grob for composition and can also export a PNG
-via `file`. See `?lidRviz::plot_cloud` for options or the
+via `file`. See `?lidRviz::plot_lidar` for options or the
 [experiment notes](docs/experiments.md) for earlier renders.
 
 ## Reuse settings and compare panels
 
-The original `plot_cloud()` arguments still work. Use settings components when
-you want to reuse a look across figures. For example, given `cloud_by_year`
+Use settings components when you want to reuse a look across figures.
+For example, given `cloud_by_year`
 with numeric `X`, `Y`, and height-normalized `Z` columns plus a `year` column:
 
 ```r
 library(lidRviz)
 
-view <- cloud_camera(azimuth = 151, elevation = 31)
-points <- cloud_points(size_px = 4, color_range = c(0, 40))
+view <- camera_view(azimuth = 151, elevation = 31)
+points <- point_style(size_px = 4, color_range = c(0, 40))
 
-plot_cloud(
-  cloud_by_year,
+plot_lidar(
+  data = cloud_by_year,
   points = points,
   camera = view,
-  axes = cloud_axes(z_breaks = seq(0, 40, by = 10), z_label = "Height (m)"),
-  lighting = cloud_lighting(edl_strength = 12),
-  facets = cloud_facets("year", ncol = 3),
-  guide = cloud_guide(title = "Height above ground (m)"),
+  axes = axis_style(z_breaks = seq(0, 40, by = 10), z_label = "Height (m)"),
+  lighting = eye_dome(strength = 12),
+  facets = facet_by("year", ncol = 3),
+  guide = color_guide(title = "Height above ground (m)"),
   resolution = 600,
   file = "height-by-year.png"
 )

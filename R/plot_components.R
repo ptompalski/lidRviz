@@ -1,13 +1,13 @@
 #' Reusable point, camera, lighting, and axis settings
 #'
-#' Pass these components to \code{\link{plot_cloud}} to reuse settings across
+#' Pass these components to \code{\link{plot_lidar}} to reuse settings across
 #' figures. Non-NULL point, camera, and lighting settings override the
-#' corresponding individual arguments to \code{plot_cloud()}.
+#' corresponding individual arguments to \code{plot_lidar()}.
 #'
-#' @param size_px,azimuth,elevation,edl_strength See the \code{point_px},
+#' @param size_px,azimuth,elevation,strength See the \code{point_px},
 #'   \code{azimuth}, \code{elevation}, and \code{edl_strength} arguments to
-#'   \code{\link{plot_cloud}}, respectively.
-#' @param color_by,color_mode,color_range,palette See \code{\link{plot_cloud}}.
+#'   \code{\link{plot_lidar}}, respectively.
+#' @param color_by,color_mode,color_range,palette See \code{\link{plot_lidar}}.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
 #'   frame are omitted. Horizontal positions are distances within the frame.
@@ -17,34 +17,34 @@
 #' @param text_size Size of tick labels in points; titles are two points larger.
 #' @param text_color Colour of the axes, tick marks, and labels.
 #' @return A settings object for the corresponding argument to
-#'   \code{\link{plot_cloud}}.
+#'   \code{\link{plot_lidar}}.
 #'
-#' @name cloud_components
+#' @name plot_components
 NULL
 
-#' @rdname cloud_components
+#' @rdname plot_components
 #' @export
-cloud_points <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
+point_style <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
                          color_range = NULL, palette = NULL) {
-  cloud_component("cloud_points", point_px = size_px, color_by = color_by,
+  cloud_component("point_style", point_px = size_px, color_by = color_by,
                   color_mode = color_mode, color_range = color_range, palette = palette)
 }
 
-#' @rdname cloud_components
+#' @rdname plot_components
 #' @export
-cloud_camera <- function(azimuth = NULL, elevation = NULL) {
-  cloud_component("cloud_camera", azimuth = azimuth, elevation = elevation)
+camera_view <- function(azimuth = NULL, elevation = NULL) {
+  cloud_component("camera_view", azimuth = azimuth, elevation = elevation)
 }
 
-#' @rdname cloud_components
+#' @rdname plot_components
 #' @export
-cloud_lighting <- function(edl_strength = NULL) {
-  cloud_component("cloud_lighting", edl_strength = edl_strength)
+eye_dome <- function(strength = NULL) {
+  cloud_component("eye_dome", edl_strength = strength)
 }
 
-#' @rdname cloud_components
+#' @rdname plot_components
 #' @export
-cloud_axes <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
+axis_style <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
                        x_label = NULL, y_label = NULL, z_label = NULL,
                        show_axes = TRUE, show_grid = TRUE, show_panes = TRUE,
                        text_size = 12, text_color = "#253037") {
@@ -64,7 +64,7 @@ cloud_axes <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
   check_cloud_number(text_size, "text_size", .Machine$double.eps, Inf)
   text_color <- opaque_point_palette(text_color)
   if (length(text_color) != 1L) stop("`text_color` must be a single colour.", call. = FALSE)
-  cloud_component("cloud_axes", x_breaks = x_breaks, y_breaks = y_breaks, z_breaks = z_breaks,
+  cloud_component("axis_style", x_breaks = x_breaks, y_breaks = y_breaks, z_breaks = z_breaks,
                   x_label = x_label, y_label = y_label, z_label = z_label,
                   show_axes = show_axes, show_grid = show_grid, show_panes = show_panes,
                   text_size = text_size, text_color = text_color)
