@@ -37,21 +37,24 @@ plot_panes_grob <- function(settings, project) {
   grid::gTree(name = "plot-panes", children = do.call(grid::gList, c(panes, vertical, horizontal)))
 }
 
-plot_axes_grob <- function(settings, project, height_title_gap = 0.06) {
+plot_axes_grob <- function(settings, project, show_titles = FALSE, height_title_gap = 0.06) {
   axis <- function(start, end, values, from, to, delta, title, title_offset, rotation = 0) {
     ink <- "#253037"
     uv <- project(rbind(start, end))
     fraction <- (values - from) / (to - from)
     xy <- project(outer(1 - fraction, start) + outer(fraction, end))
-    middle <- drop(project(rbind((start + end) / 2))) + title_offset
+    title_grob <- if (show_titles) {
+      middle <- drop(project(rbind((start + end) / 2))) + title_offset
+      grid::textGrob(title, middle[1], middle[2], rot = rotation,
+                     gp = grid::gpar(col = ink, fontsize = 14))
+    }
     grid::gTree(children = grid::gList(
       grid::linesGrob(uv[, 1], uv[, 2], gp = grid::gpar(col = ink, lwd = 1.4)),
       grid::segmentsGrob(xy[, 1], xy[, 2], xy[, 1] + delta[1], xy[, 2] + delta[2],
                          gp = grid::gpar(col = ink, lwd = 1.2)),
       grid::textGrob(values, xy[, 1] + 2.25 * delta[1], xy[, 2] + 2.25 * delta[2],
                      gp = grid::gpar(col = ink, fontsize = 12)),
-      grid::textGrob(title, middle[1], middle[2], rot = rotation,
-                     gp = grid::gpar(col = ink, fontsize = 14))
+      title_grob
     ))
   }
   h <- settings$plot_width / 2
@@ -64,19 +67,5 @@ plot_axes_grob <- function(settings, project, height_title_gap = 0.06) {
          "Y (m)", c(0.059, -0.036)),
     axis(c(h, b, -h), c(h, t, -h), settings$z_ticks, settings$zlim[1], settings$zlim[2],
          c(0.011, 0), "Height above ground (m)", c(height_title_gap, 0), rotation = 90)
-  ))
-}
-
-height_legend_grob <- function(settings, vp = NULL) {
-  x <- 0.5
-  width <- 0.26
-  limits <- settings$color_zlim
-  values <- settings$color_ticks
-  grid::gTree(name = "height-legend", vp = vp, children = grid::gList(
-    grid::textGrob("Height color (m)", x, 0.82, gp = grid::gpar(fontsize = 12, col = "#253037")),
-    grid::rasterGrob(matrix(settings$palette, nrow = 1), x, 0.48,
-                      width = grid::unit(width, "npc"), height = grid::unit(0.18, "npc")),
-    grid::textGrob(values, x - width / 2 + width * (values - limits[1]) / diff(limits), 0.18,
-                    name = "height-labels", gp = grid::gpar(fontsize = 11, col = "#253037"))
   ))
 }

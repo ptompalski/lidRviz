@@ -1,7 +1,11 @@
 height_colors <- function(z, settings) {
-  fraction <- (z - settings$color_zlim[1]) / diff(settings$color_zlim)
-  index <- floor(pmin(pmax(fraction, 0), 1) * (length(settings$palette) - 1)) + 1L
-  settings$palette[index]
+  scale_point_colors(z, settings$color_zlim, settings$palette)
+}
+
+scale_point_colors <- function(values, limits, palette) {
+  fraction <- (values - limits[1]) / diff(limits)
+  index <- floor(pmin(pmax(fraction, 0), 1) * (length(palette) - 1)) + 1L
+  palette[index]
 }
 
 local_cloud_points <- function(data, center, zlim) {

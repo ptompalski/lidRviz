@@ -5,7 +5,7 @@ Authors@R: person("Piotr", "Tompalski", role = c("aut", "cre"),
     email = "piotr.tompalski@nrcan-rncan.gc.ca")
 Description: Create high-quality, reproducible visualizations of LiDAR point
     cloud data from R scripts. Render height-normalized clouds with consistent
-    camera and colour settings, metre axes, a height legend, and Eye-Dome
+    camera and colour settings, metre axes, and Eye-Dome
     Lighting. Compose figures with grid graphics or export PNG images without
     an interactive graphics session.
 License: GPL-3
@@ -24,3 +24,4 @@ Suggests:
     png,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
