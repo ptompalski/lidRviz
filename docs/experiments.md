@@ -92,8 +92,40 @@ For the steeper companion view (`output/plots-oblique/overview.png`), use `LIDRV
 
 ## Reproduce the README figure
 
-Run the [three-panel README example](../README.md#one-plot-three-ways-to-colour-it)
-from the repository root to regenerate `docs/plot-cloud-examples.png`.
+From the repository root, load the local height-normalized ULS clip and estimate
+tree IDs (`lidR` and the LAS file are not bundled with `lidRviz`):
+
+```r
+library(lidRviz)
+pointcloud <- lidR::readLAS("data/las/broadleaf/plot_2048.las", select = "xyzic")
+pointcloud <- lidR::segment_trees(pointcloud, lidR::li2012())
+pointcloud$treeID[pointcloud$Classification == 2L] <- NA_integer_
+```
+
+Run the [three individual README examples](../README.md#examples) with
+`resolution = 600` in each `plot_lidar()` call. Then arrange the three plots side
+by side:
+
+```r
+panels <- list("Height above ground" = height, "Tree ID" = trees, "Intensity" = intensity)
+panel_px <- 600L
+ragg::agg_png("docs/plot-cloud-examples.png", width = length(panels) * panel_px,
+              height = panel_px + 48L, res = 120, background = "white")
+grid::grid.newpage()
+grid::pushViewport(grid::viewport(layout = grid::grid.layout(
+  2L, length(panels), heights = grid::unit(c(48L, panel_px), "null")
+)))
+for (i in seq_along(panels)) {
+  grid::pushViewport(grid::viewport(layout.pos.row = 1L, layout.pos.col = i))
+  grid::grid.text(names(panels)[i], gp = grid::gpar(fontsize = 20, fontface = "bold"))
+  grid::popViewport()
+  grid::pushViewport(grid::viewport(layout.pos.row = 2L, layout.pos.col = i))
+  grid::grid.draw(panels[[i]])
+  grid::popViewport()
+}
+grid::popViewport()
+invisible(grDevices::dev.off())
+```
 
 ## Reproduce the Megaplot run
 

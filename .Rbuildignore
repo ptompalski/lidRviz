@@ -4,5 +4,7 @@
 ^scripts$
 ^docs$
 ^instructions\.md$
+^AGENTS\.md$
+^AI_logs$
 ^data$
 ^output$
