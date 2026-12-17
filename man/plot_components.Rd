@@ -16,7 +16,7 @@ point_style(
   palette = NULL
 )
 
-camera_view(azimuth = NULL, elevation = NULL)
+camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
 eye_dome(strength = NULL)
 
@@ -41,6 +41,13 @@ axis_style(
 \code{\link{plot_lidar}}, respectively.}
 
 \item{color_by, color_mode, color_range, palette}{See \code{\link{plot_lidar}}.}
+
+\item{projection}{Camera projection: \code{"perspective"} (the default)
+or \code{"orthographic"}. NULL leaves the default unchanged.}
+
+\item{fov}{Perspective field of view in degrees (5 to 60). Larger values
+exaggerate perspective. NULL keeps the default mild view (about 14.25
+degrees). Do not supply \code{fov} for an orthographic camera.}
 
 \item{x_breaks, y_breaks, z_breaks}{Numeric tick positions in metres. NULL uses
 automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the

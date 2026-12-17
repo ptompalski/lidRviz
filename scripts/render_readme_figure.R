@@ -63,3 +63,19 @@ save_comparison(
   "docs/plot-cloud-height-styles.png"
 )
 message("Saved docs/plot-cloud-height-styles.png")
+
+save_comparison(
+  list(
+    "Rotated orthographic" = plot_panel(
+      camera = camera_view(azimuth = 120, elevation = 31, projection = "orthographic")
+    ),
+    "Tilted perspective" = plot_panel(
+      camera = camera_view(azimuth = 120, elevation = 42, projection = "perspective")
+    ),
+    "Wide-angle perspective" = plot_panel(
+      camera = camera_view(azimuth = 120, elevation = 42, fov = 55)
+    )
+  ),
+  "docs/plot-cloud-camera-views.png"
+)
+message("Saved docs/plot-cloud-camera-views.png")

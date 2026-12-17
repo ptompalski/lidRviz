@@ -108,8 +108,10 @@ A \pkg{grid} grob containing the rendered point cloud and plot
   point layer along with the panel.
 }
 \description{
-Render a static mild-perspective point cloud with numeric axis ticks in
-metres. By default there are no axis titles or legend. Multiscale Eye-Dome
+Render a static point cloud with numeric axis ticks in metres and a mild
+perspective camera by default. Choose orthographic projection or adjust the
+field of view with \code{\link{camera_view}()}. By default there are no axis
+titles or legend. Multiscale Eye-Dome
 Lighting uses camera-linear depth to shade the point layer without shading
 the axes or background.
 }

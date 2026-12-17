@@ -10,21 +10,24 @@ perspective_camera <- function(eye) {
   list(slope = slope, depth = depth, eye = eye)
 }
 
-plot_mild_perspective_frame <- function(settings, camera, fit = FALSE) {
+cloud_perspective_frame <- function(settings, camera, fit = FALSE, fov = NULL) {
   frame <- plot_orthographic_frame(settings, camera)
+  focal <- if (is.null(fov)) 4 else 0.5 / tanpi(fov / 360)
   if (fit) {
     corners <- plot_box_corners(settings) %*% t(camera$view[1:3, 1:3])
-    # Widen only when perspective or the far plane would crowd the plot box.
+    # Leave room both on screen and in front of the camera.
+    front <- max(corners[, 3])
     corner_radius <- pmax(abs(corners[, 1]), abs(corners[, 2]))
-    frame$side <- max(frame$side, (corners[, 3] + 4 * corner_radius / 0.43) / 4,
-                      abs(corners[, 3]) / 1.9)
+    frame$side <- max(frame$side, (corners[, 3] + focal * corner_radius / 0.43) / focal,
+                      front / (0.9 * focal), abs(corners[, 3]) / 1.9)
   }
-  # Match the orthographic scale at the plot center, from a distant camera.
-  distance <- 4 * frame$side
+  # Match the nominal plot scale at the frame centre.
+  distance <- focal * frame$side
+  if (fit) frame$near_plane <- min(0.1, frame$side / 2, (distance - front) / 2)
   view <- perspective_camera(distance * camera$view[3, 1:3])
   focal <- distance / frame$side
   frame$distance <- distance
-  frame$fov <- 2 * atan(0.5 / focal) * 180 / pi
+  frame$fov <- if (is.null(fov)) 2 * atan(0.5 / focal) * 180 / pi else fov
   frame$depth <- view$depth
   frame$project <- function(x) focal * view$slope(matrix(x, ncol = 3)) + 0.5
   frame

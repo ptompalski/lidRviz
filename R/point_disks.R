@@ -20,12 +20,13 @@ rasterize_point_disks <- function(points, colors, radius, camera, frame, resolut
   })
 
   side <- frame$side
+  near <- if (is.null(frame$near_plane)) min(0.1, side / 2) else frame$near_plane
   rayvertex::rasterize_scene(
     rayvertex::scene_from_list(meshes),
     width = 2L * resolution, height = 2L * resolution, fsaa = 1, debug = "all", plot = FALSE,
     transparent_background = TRUE, shadow_map = FALSE, fov = frame$fov,
     lookfrom = camera$view[3, 1:3] * frame$distance, lookat = c(0, 0, 0),
-    ortho_dimensions = rep(side, 2), near_plane = min(0.1, side / 2),
+    ortho_dimensions = rep(side, 2), near_plane = near,
     far_plane = frame$distance + 2 * side, parallel = parallel
   )
 }

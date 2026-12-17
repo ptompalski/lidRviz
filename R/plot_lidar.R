@@ -1,7 +1,9 @@
 #' Render a height-normalized LiDAR point cloud
 #'
-#' Render a static mild-perspective point cloud with numeric axis ticks in
-#' metres. By default there are no axis titles or legend. Multiscale Eye-Dome
+#' Render a static point cloud with numeric axis ticks in metres and a mild
+#' perspective camera by default. Choose orthographic projection or adjust the
+#' field of view with \code{\link{camera_view}()}. By default there are no axis
+#' titles or legend. Multiscale Eye-Dome
 #' Lighting uses camera-linear depth to shade the point layer without shading
 #' the axes or background.
 #'
@@ -114,7 +116,9 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
     list(point_px = point_px, color_by = color_by, color_mode = color_mode,
          color_range = color_range, palette = palette), points
   )
-  camera_options <- merge_cloud_component(list(azimuth = azimuth, elevation = elevation), camera)
+  camera_options <- merge_cloud_component(
+    list(azimuth = azimuth, elevation = elevation, projection = "perspective"), camera
+  )
   light_options <- merge_cloud_component(list(edl_strength = edl_strength), lighting)
   mode <- match.arg(point_options$color_mode, c("auto", "continuous", "categorical"))
   file <- cloud_png_path(file)
@@ -130,7 +134,11 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
                              height_range, point_options$palette, zlim)
   legend <- if (!is.null(guide)) cloud_guide_grob(scale, guide)
   camera <- list(view = cloud_view(camera_options$azimuth, camera_options$elevation))
-  frame <- plot_mild_perspective_frame(settings, camera, fit = TRUE)
+  frame <- if (camera_options$projection == "orthographic") {
+    plot_orthographic_frame(settings, camera, fit = TRUE)
+  } else {
+    cloud_perspective_frame(settings, camera, fit = TRUE, fov = camera_options$fov)
+  }
   if (!is.finite(frame$distance) || frame$distance <= 0) {
     stop("The requested plot frame cannot be represented at this scale.", call. = FALSE)
   }
@@ -197,8 +205,10 @@ render_cloud_layer <- function(positions, colors, radius, camera, frame, resolut
   buffers <- rasterize_point_disks(
     positions, colors, radius, camera, frame, resolution, parallel = FALSE
   )
-  shade <- if (edl_strength == 0) 1 else
-    eye_dome_shade(buffers$linear_depth, buffers$a > 0, frame$side, edl_strength)
+  shade <- if (edl_strength == 0) 1 else {
+    depth <- if (frame$fov == 0) buffers$depth else buffers$linear_depth
+    eye_dome_shade(depth, buffers$a > 0, frame$side, edl_strength)
+  }
   cloud_rgba(buffers, shade = shade)
 }
 

@@ -102,7 +102,8 @@ Rscript scripts/render_readme_figure.R
 ```
 
 The script loads `lidRviz` from the checkout and regenerates
-`docs/plot-cloud-examples.png` and `docs/plot-cloud-height-styles.png`.
+`docs/plot-cloud-examples.png`, `docs/plot-cloud-height-styles.png`, and
+`docs/plot-cloud-camera-views.png`.
 To update `README.md` after editing `README.Rmd`, use `rmarkdown` and Pandoc.
 This step only links the existing PNGs and does not need the LAS file.
 

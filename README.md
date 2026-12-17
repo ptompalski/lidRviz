@@ -57,6 +57,22 @@ alt="Height above ground with three point sizes, palettes, and axis styles" />
 sizes, palettes, and axis styles</figcaption>
 </figure>
 
+### Camera views
+
+The left panel shows an orthographic view at a 120-degree azimuth and
+31-degree elevation. The middle panel raises the elevation to 42 degrees
+and uses the default mild perspective. The right panel keeps the middle
+camera’s orientation but widens the field of view to 55 degrees with
+`camera_view(fov = 55)`. This brings the camera closer, making nearby
+parts of the cloud appear larger relative to distant parts.
+
+<figure>
+<img src="docs/plot-cloud-camera-views.png"
+alt="Rotated orthographic, mild perspective, and wide-angle perspective views of the same cloud" />
+<figcaption aria-hidden="true">Rotated orthographic, mild perspective,
+and wide-angle perspective views of the same cloud</figcaption>
+</figure>
+
 ## The plan
 
 At some point, I’d like `lidRviz` to support:

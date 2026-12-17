@@ -184,6 +184,40 @@ test_that("reusable components override only the flat arguments they set", {
   expect_error(plot_lidar(cloud, camera = list(azimuth = 120)), "camera_view")
 })
 
+test_that("camera projection and field of view change how vertical frame edges converge", {
+  draw <- function(projection = NULL, fov = NULL) {
+    plot_lidar(small_cloud(), resolution = 128,
+               camera = camera_view(azimuth = 120, elevation = 42, projection = projection,
+                                    fov = fov))
+  }
+  ortho <- draw("orthographic")
+  perspective <- draw("perspective")
+  wide <- draw(fov = 55)
+  z_axis_slant <- function(plot) {
+    edge <- grid::getGrob(plot, "plot-axes")$children[[3]]$children[[1]]
+    abs(diff(as.numeric(edge$x)))
+  }
+  expect_equal(z_axis_slant(ortho), 0)
+  expect_gt(z_axis_slant(perspective), 0)
+  expect_gt(z_axis_slant(wide), z_axis_slant(perspective))
+  expect_true(any(cloud_raster(ortho) != "#00000000"))
+  expect_true(any(cloud_raster(wide) != "#00000000"))
+  expect_false(identical(cloud_raster(ortho), cloud_raster(perspective)))
+  expect_false(identical(cloud_raster(wide), cloud_raster(perspective)))
+  expect_identical(cloud_raster(perspective), cloud_raster(draw()))
+  expect_error(camera_view(projection = "fisheye"), "orthographic")
+  expect_error(camera_view(fov = 0), "from 5 to 60")
+  expect_error(camera_view(projection = "orthographic", fov = 55), "only used for perspective")
+})
+
+test_that("a steep orthographic camera keeps the ends of a tall cloud visible", {
+  cloud <- data.frame(X = 0, Y = 0, Z = c(0, 100))
+  plot <- plot_lidar(cloud, resolution = 128, edl_strength = 0,
+                     palette = c("#FF0000", "#0000FF"),
+                     camera = camera_view(elevation = 80, projection = "orthographic"))
+  expect_setequal(raster_colors(cloud_raster(plot)), c("#000000", "#FF0000", "#0000FF"))
+})
+
 test_that("axes can use separate breaks, titles, and grid visibility", {
   plot <- plot_lidar(
     small_cloud(), resolution = 128,

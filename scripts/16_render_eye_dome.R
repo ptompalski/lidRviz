@@ -22,7 +22,7 @@ strength <- read_count("LIDRVIZ_EDL_STRENGTH", 18, 0, 500)
 cloud <- load_cloud(settings)
 points <- render_points(cloud, settings)
 camera <- cloud_camera(settings)
-frame <- if (perspective) plot_mild_perspective_frame(settings, camera) else
+frame <- if (perspective) cloud_perspective_frame(settings, camera) else
   plot_orthographic_frame(settings, camera)
 radius <- frame$side * settings$point_px / (2 * n)
 

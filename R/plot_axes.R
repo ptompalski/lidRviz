@@ -1,8 +1,12 @@
-plot_orthographic_frame <- function(settings, camera) {
+plot_orthographic_frame <- function(settings, camera, fit = FALSE) {
   corners <- plot_box_corners(settings)
   basis <- camera$view[1:2, 1:3]
   projected <- corners %*% t(basis)
   side <- 1.21 * max(apply(projected, 2, function(x) diff(range(x))))
+  if (fit) {
+    # Keep the box between the clip planes, even when it is nearly end-on.
+    side <- max(side, abs(corners %*% camera$view[3, 1:3]) / 1.4)
+  }
   project <- function(x) matrix(x, ncol = 3) %*% t(basis) / side + 0.5
   list(basis = basis, side = side, project = project, distance = 2 * side, fov = 0)
 }

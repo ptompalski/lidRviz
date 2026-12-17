@@ -7,6 +7,11 @@
 #' @param size_px,azimuth,elevation,strength See the \code{point_px},
 #'   \code{azimuth}, \code{elevation}, and \code{edl_strength} arguments to
 #'   \code{\link{plot_lidar}}, respectively.
+#' @param projection Camera projection: \code{"perspective"} (the default)
+#'   or \code{"orthographic"}. NULL leaves the default unchanged.
+#' @param fov Perspective field of view in degrees (5 to 60). Larger values
+#'   exaggerate perspective. NULL keeps the default mild view (about 14.25
+#'   degrees). Do not supply \code{fov} for an orthographic camera.
 #' @param color_by,color_mode,color_range,palette See \code{\link{plot_lidar}}.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
@@ -34,8 +39,16 @@ point_style <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
 
 #' @rdname plot_components
 #' @export
-camera_view <- function(azimuth = NULL, elevation = NULL) {
-  cloud_component("camera_view", azimuth = azimuth, elevation = elevation)
+camera_view <- function(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL) {
+  if (!is.null(projection)) projection <- match.arg(projection, c("perspective", "orthographic"))
+  if (!is.null(fov)) {
+    if (identical(projection, "orthographic")) {
+      stop("`fov` is only used for perspective projection.", call. = FALSE)
+    }
+    check_cloud_number(fov, "fov", 5, 60)
+  }
+  cloud_component("camera_view", azimuth = azimuth, elevation = elevation,
+                  projection = projection, fov = fov)
 }
 
 #' @rdname plot_components
