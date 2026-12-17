@@ -1,7 +1,7 @@
 #' Render a height-normalized LiDAR point cloud
 #'
 #' Render a static mild-perspective point cloud with numeric axis ticks in
-#' metres, without a plot title, axis titles, or legend. Multiscale Eye-Dome
+#' metres. By default there are no axis titles or legend. Multiscale Eye-Dome
 #' Lighting uses camera-linear depth to shade the point layer without shading
 #' the axes or background.
 #'
@@ -32,8 +32,9 @@
 #' @param point_px Point diameter in pixels at native export size (an integer
 #'   from 1 to 8).
 #' @param edl_strength Eye-Dome Lighting strength, from 0 (off) to 500.
-#' @param resolution Side length of the square plot and PNG in pixels (an
-#'   integer from 128 to 1200).
+#' @param resolution Side length of each square plot panel in pixels (an
+#'   integer from 128 to 1200). Facet labels and the guide take additional
+#'   space in the PNG.
 #' @param color_by The name of the column used to colour points. Defaults to
 #'   \code{"Z"} (height above ground).
 #' @param color_mode One of \code{"auto"}, \code{"continuous"}, or
@@ -46,6 +47,13 @@
 #'   with its lower limit raised to zero if the frame spans positive
 #'   heights. A constant attribute without explicit limits uses a middle
 #'   palette colour.
+#' @param points,camera,axes,lighting Optional reusable settings from
+#'   \code{\link{cloud_points}()}, \code{\link{cloud_camera}()},
+#'   \code{\link{cloud_axes}()}, and \code{\link{cloud_lighting}()}.
+#'   Non-NULL settings override their individual argument counterparts.
+#' @param guide An optional \code{\link{cloud_guide}()} for the point colours.
+#' @param facets Optional \code{\link{cloud_facets}()} settings to split the
+#'   cloud into panels with shared frame, camera, and colour scale.
 #'
 #' @return A \pkg{grid} grob containing the rendered point cloud and plot
 #'   frame. Draw it with \code{grid::grid.draw()}. The grob is not drawn to
@@ -74,29 +82,74 @@
 #' grid::grid.draw(figure)
 #' tree_figure <- plot_cloud(cloud, color_by = "tree_id",
 #'                           color_mode = "categorical", resolution = 256)
+#' comparison <- plot_cloud(
+#'   cloud, resolution = 256,
+#'   points = cloud_points(size_px = 4),
+#'   axes = cloud_axes(z_label = "Height (m)"),
+#'   guide = cloud_guide(title = "Height (m)"),
+#'   facets = cloud_facets("tree_id", ncol = 2)
+#' )
 #' @export
 plot_cloud <- function(cloud, file = NULL, center = NULL, plot_width = NULL, zlim = NULL,
                        height_range = NULL, palette = NULL,
                        azimuth = 151, elevation = 31, point_px = 5L, edl_strength = 18,
                        resolution = 900L, color_by = "Z",
-                       color_mode = c("auto", "continuous", "categorical"), color_range = NULL) {
+                       color_mode = c("auto", "continuous", "categorical"), color_range = NULL,
+                       points = NULL, camera = NULL, axes = NULL, lighting = NULL,
+                       guide = NULL, facets = NULL) {
   data <- cloud_data(cloud)
-  color_mode <- match.arg(color_mode)
-  if (!is.null(file)) {
-    if (!is.character(file) || length(file) != 1L || is.na(file) ||
-        !grepl("\\.png$", file, ignore.case = TRUE)) {
-      stop("`file` must be a single PNG path or NULL.", call. = FALSE)
-    }
-    file <- path.expand(file)
-    if (!dir.exists(dirname(file)) || dir.exists(file)) {
-      stop("`file` must name a PNG in an existing directory.", call. = FALSE)
-    }
-  }
-  check_cloud_number(azimuth, "azimuth", 92, 178)
-  check_cloud_number(elevation, "elevation", 5, 80)
-  check_cloud_number(point_px, "point_px", 1, 8, whole = TRUE)
-  check_cloud_number(edl_strength, "edl_strength", 0, 500)
+  check_cloud_component(points, "cloud_points", "points")
+  check_cloud_component(camera, "cloud_camera", "camera")
+  check_cloud_component(axes, "cloud_axes", "axes")
+  check_cloud_component(lighting, "cloud_lighting", "lighting")
+  check_cloud_component(guide, "cloud_guide", "guide")
+  check_cloud_component(facets, "cloud_facets", "facets")
+  point_options <- merge_cloud_component(
+    list(point_px = point_px, color_by = color_by, color_mode = color_mode,
+         color_range = color_range, palette = palette), points
+  )
+  camera_options <- merge_cloud_component(list(azimuth = azimuth, elevation = elevation), camera)
+  light_options <- merge_cloud_component(list(edl_strength = edl_strength), lighting)
+  mode <- match.arg(point_options$color_mode, c("auto", "continuous", "categorical"))
+  file <- cloud_png_path(file)
+  check_cloud_number(camera_options$azimuth, "azimuth", 92, 178)
+  check_cloud_number(camera_options$elevation, "elevation", 5, 80)
+  check_cloud_number(point_options$point_px, "point_px", 1, 8, whole = TRUE)
+  check_cloud_number(light_options$edl_strength, "edl_strength", 0, 500)
   check_cloud_number(resolution, "resolution", 128, 1200, whole = TRUE)
+
+  settings <- cloud_frame_settings(data, center, plot_width, zlim, axes)
+  groups <- cloud_panel_groups(data, facets)
+  scale <- cloud_color_scale(data, point_options$color_by, mode, point_options$color_range,
+                             height_range, point_options$palette, settings$zlim)
+  legend <- if (!is.null(guide)) cloud_guide_grob(scale, guide)
+  camera <- list(view = cloud_view(camera_options$azimuth, camera_options$elevation))
+  frame <- plot_mild_perspective_frame(settings, camera, fit = TRUE)
+  if (!is.finite(frame$distance) || frame$distance <= 0) {
+    stop("The requested plot frame cannot be represented at this scale.", call. = FALSE)
+  }
+  positions <- local_cloud_points(data, settings$center, settings$zlim)
+  radius <- frame$side * point_options$point_px / (2 * resolution)
+  layer <- function(positions, colors) {
+    render_cloud_layer(positions, colors, radius, camera, frame, resolution,
+                       light_options$edl_strength)
+  }
+  panes <- plot_panes_grob(settings, frame$project)
+  axes <- plot_axes_grob(settings, frame$project)
+  panels <- if (is.null(groups)) {
+    list(cloud_panel_grob(layer(positions, scale$colors), panes, axes))
+  } else {
+    lapply(groups, function(rows) {
+      cloud_panel_grob(layer(positions[rows, , drop = FALSE], scale$colors[rows]), panes, axes)
+    })
+  }
+  layout <- cloud_figure_layout(groups, facets, legend)
+  figure <- cloud_figure_grob(panels, layout, legend)
+  if (!is.null(file)) save_cloud_png(figure, file, resolution, layout)
+  figure
+}
+
+cloud_frame_settings <- function(data, center, plot_width, zlim, axes) {
   if (is.null(center)) center <- c(mean(range(data$X)), mean(range(data$Y)))
   if (!finite_cloud_vector(center, 2L)) {
     stop("`center` must be a finite numeric pair (X, Y).", call. = FALSE)
@@ -116,27 +169,23 @@ plot_cloud <- function(cloud, file = NULL, center = NULL, plot_width = NULL, zli
     stop("`zlim` must contain all Z values; use `color_range` to set only the colour scale.",
          call. = FALSE)
   }
-  colors <- cloud_point_colors(data, color_by, color_mode, color_range, height_range, palette, zlim)
-
-  settings <- list(plot_width = plot_width, zlim = zlim, x_ticks = cloud_ticks(c(0, plot_width)),
-                   z_ticks = cloud_ticks(zlim))
-  camera <- list(view = cloud_view(azimuth, elevation))
-  frame <- plot_mild_perspective_frame(settings, camera, fit = TRUE)
-  if (!is.finite(frame$distance) || frame$distance <= 0) {
-    stop("The requested plot frame cannot be represented at this scale.", call. = FALSE)
+  axis_breaks <- function(breaks, limits) {
+    if (is.null(breaks)) return(cloud_ticks(limits))
+    sort(unique(breaks[breaks >= limits[1] & breaks <= limits[2]]))
   }
+  list(center = center, plot_width = plot_width, zlim = zlim, axes = axes,
+       x_ticks = axis_breaks(axes$x_breaks, c(0, plot_width)),
+       y_ticks = axis_breaks(axes$y_breaks, c(0, plot_width)),
+       z_ticks = axis_breaks(axes$z_breaks, zlim))
+}
+
+render_cloud_layer <- function(positions, colors, radius, camera, frame, resolution, edl_strength) {
   buffers <- rasterize_point_disks(
-    local_cloud_points(data, center, zlim), colors,
-    frame$side * point_px / (2 * resolution), camera, frame, resolution, parallel = FALSE
+    positions, colors, radius, camera, frame, resolution, parallel = FALSE
   )
   shade <- if (edl_strength == 0) 1 else
     eye_dome_shade(buffers$linear_depth, buffers$a > 0, frame$side, edl_strength)
-  layer <- cloud_rgba(buffers, shade = shade)
-  figure <- cloud_figure_grob(layer, settings, frame$project)
-  if (!is.null(file)) {
-    save_cloud_png(figure, file, resolution)
-  }
-  figure
+  cloud_rgba(buffers, shade = shade)
 }
 
 finite_cloud_vector <- function(x, size) {
@@ -185,29 +234,14 @@ cloud_ticks <- function(limits) {
   ticks
 }
 
-cloud_figure_grob <- function(layer, settings, project) {
-  panel <- grid::gTree(
+cloud_panel_grob <- function(layer, panes, axes) {
+  grid::gTree(
     name = "cloud-panel",
     vp = grid::viewport(width = grid::unit(1, "snpc"), height = grid::unit(1, "snpc")),
     children = grid::gList(
-      plot_panes_grob(settings, project),
+      panes,
       grid::rasterGrob(layer, width = 1, height = 1, interpolate = FALSE, name = "point-cloud"),
-      plot_axes_grob(settings, project)
+      axes
     )
   )
-  grid::gTree(
-    name = "lidRviz-cloud",
-    children = grid::gList(
-      grid::rectGrob(gp = grid::gpar(fill = "white", col = NA)),
-      panel
-    )
-  )
-}
-
-save_cloud_png <- function(figure, file, resolution) {
-  ragg::agg_png(file, width = resolution, height = resolution, res = 120 * resolution / 900,
-                background = "white")
-  on.exit(grDevices::dev.off())
-  grid::grid.newpage()
-  grid::grid.draw(figure)
 }

@@ -1,4 +1,6 @@
-cloud_point_colors <- function(data, color_by, color_mode, color_range, height_range, palette, zlim) {
+cloud_missing_color <- "#B3B3B3"
+
+cloud_color_scale <- function(data, color_by, color_mode, color_range, height_range, palette, zlim) {
   if (!is.character(color_by) || length(color_by) != 1L || is.na(color_by) ||
       !nzchar(color_by)) {
     stop("`color_by` must be a single column name.", call. = FALSE)
@@ -31,7 +33,7 @@ cloud_point_colors <- function(data, color_by, color_mode, color_range, height_r
     if (!is.null(color_range)) {
       stop("`color_range` is only used for continuous colouring.", call. = FALSE)
     }
-    return(categorical_point_colors(values, palette))
+    return(categorical_color_scale(values, palette, color_by))
   }
   if (!numeric_values) {
     stop("Continuous colouring requires a numeric `color_by` column.", call. = FALSE)
@@ -45,21 +47,24 @@ cloud_point_colors <- function(data, color_by, color_mode, color_range, height_r
   palette <- opaque_point_palette(palette, minimum = 2L)
 
   valid <- is.finite(values)
-  colors <- rep("#B3B3B3", length(values))
-  if (!any(valid)) return(colors)
-  if (is.null(color_range)) {
+  colors <- rep(cloud_missing_color, length(values))
+  if (is.null(color_range) && any(valid)) {
     color_range <- range(values[valid])
     if (color_range[1] != color_range[2]) check_cloud_limits(color_range, range_name)
   }
-  if (color_range[1] == color_range[2]) {
-    colors[valid] <- palette[ceiling(length(palette) / 2)]
-  } else {
-    colors[valid] <- scale_point_colors(values[valid], color_range, palette)
+  if (!is.null(color_range)) {
+    if (color_range[1] == color_range[2]) {
+      palette <- palette[ceiling(length(palette) / 2)]
+      colors[valid] <- palette
+    } else {
+      colors[valid] <- scale_point_colors(values[valid], color_range, palette)
+    }
   }
-  colors
+  list(mode = "continuous", column = color_by, colors = colors, palette = palette,
+       limits = color_range, missing = any(!valid))
 }
 
-categorical_point_colors <- function(values, palette) {
+categorical_color_scale <- function(values, palette, color_by) {
   valid <- if (is.numeric(values)) is.finite(values) else !is.na(values)
   if (is.character(values) || is.factor(values)) valid <- valid & values != ""
   categories <- sort(unique(values[valid]))
@@ -81,9 +86,11 @@ categorical_point_colors <- function(values, palette) {
       stop("`palette` needs at least one colour per observed category.", call. = FALSE)
     }
   }
-  colors <- rep("#B3B3B3", length(values))
+  colors <- rep(cloud_missing_color, length(values))
   colors[valid] <- palette[match(values[valid], categories)]
-  colors
+  list(mode = "categorical", column = color_by, colors = colors,
+       palette = palette[seq_along(categories)], labels = as.character(categories),
+       missing = any(!valid))
 }
 
 opaque_point_palette <- function(palette, minimum = 1L) {

@@ -19,7 +19,13 @@ plot_cloud(
   resolution = 900L,
   color_by = "Z",
   color_mode = c("auto", "continuous", "categorical"),
-  color_range = NULL
+  color_range = NULL,
+  points = NULL,
+  camera = NULL,
+  axes = NULL,
+  lighting = NULL,
+  guide = NULL,
+  facets = NULL
 )
 }
 \arguments{
@@ -61,8 +67,9 @@ from 1 to 8).}
 
 \item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.}
 
-\item{resolution}{Side length of the square plot and PNG in pixels (an
-integer from 128 to 1200).}
+\item{resolution}{Side length of each square plot panel in pixels (an
+integer from 128 to 1200). Facet labels and the guide take additional
+space in the PNG.}
 
 \item{color_by}{The name of the column used to colour points. Defaults to
 \code{"Z"} (height above ground).}
@@ -78,6 +85,16 @@ to the finite data range, except for \code{"Z"}, which uses \code{zlim}
 with its lower limit raised to zero if the frame spans positive
 heights. A constant attribute without explicit limits uses a middle
 palette colour.}
+
+\item{points, camera, axes, lighting}{Optional reusable settings from
+\code{\link{cloud_points}()}, \code{\link{cloud_camera}()},
+\code{\link{cloud_axes}()}, and \code{\link{cloud_lighting}()}.
+Non-NULL settings override their individual argument counterparts.}
+
+\item{guide}{An optional \code{\link{cloud_guide}()} for the point colours.}
+
+\item{facets}{Optional \code{\link{cloud_facets}()} settings to split the
+cloud into panels with shared frame, camera, and colour scale.}
 }
 \value{
 A \pkg{grid} grob containing the rendered point cloud and plot
@@ -87,7 +104,7 @@ A \pkg{grid} grob containing the rendered point cloud and plot
 }
 \description{
 Render a static mild-perspective point cloud with numeric axis ticks in
-metres, without a plot title, axis titles, or legend. Multiscale Eye-Dome
+metres. By default there are no axis titles or legend. Multiscale Eye-Dome
 Lighting uses camera-linear depth to shade the point layer without shading
 the axes or background.
 }
@@ -113,4 +130,11 @@ grid::grid.newpage()
 grid::grid.draw(figure)
 tree_figure <- plot_cloud(cloud, color_by = "tree_id",
                           color_mode = "categorical", resolution = 256)
+comparison <- plot_cloud(
+  cloud, resolution = 256,
+  points = cloud_points(size_px = 4),
+  axes = cloud_axes(z_label = "Height (m)"),
+  guide = cloud_guide(title = "Height (m)"),
+  facets = cloud_facets("tree_id", ncol = 2)
+)
 }

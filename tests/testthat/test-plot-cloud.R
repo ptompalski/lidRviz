@@ -10,6 +10,12 @@ raster_colors <- function(raster) {
   unique(substr(as.vector(raster), 1L, 7L))
 }
 
+force_cloud_grob <- function(plot) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  grid::grid.force(plot)
+}
+
 test_that("invalid data and inconsistent framing are rejected before rendering", {
   cloud <- small_cloud()
   expect_error(plot_cloud(cloud["Z"]), "X, Y, and Z")
@@ -130,4 +136,81 @@ test_that("LAS inputs use the same rendering path as data frames with attributes
   tree_raster <- function(x) raster(x, color_by = "tree_id", color_mode = "categorical")
   expect_identical(tree_raster(las), tree_raster(cloud))
   expect_identical(grDevices::dev.list(), devices)
+})
+
+test_that("reusable components override only the flat arguments they set", {
+  cloud <- transform(small_cloud(), Intensity = c(4, 8, 12))
+  flat <- plot_cloud(cloud, resolution = 128, azimuth = 120, elevation = 40,
+                     point_px = 7, edl_strength = 0, color_by = "Intensity", color_range = c(4, 10))
+  modular <- plot_cloud(
+    cloud, resolution = 128, azimuth = 105, elevation = 40, color_range = c(4, 10),
+    points = cloud_points(size_px = 7, color_by = "Intensity"),
+    camera = cloud_camera(azimuth = 120), lighting = cloud_lighting(edl_strength = 0)
+  )
+  expect_identical(cloud_raster(modular), cloud_raster(flat))
+  expect_error(plot_cloud(cloud, camera = list(azimuth = 120)), "cloud_camera")
+})
+
+test_that("axes can use separate breaks, titles, and grid visibility", {
+  plot <- plot_cloud(
+    small_cloud(), resolution = 128,
+    axes = cloud_axes(x_breaks = c(-1, 2, 6), y_breaks = numeric(0),
+                      z_breaks = c(0, 3), z_label = "Height (m)", show_grid = FALSE)
+  )
+  axes <- grid::getGrob(plot, "plot-axes")
+  labels <- function(axis) {
+    unlist(lapply(Filter(function(x) inherits(x, "text"), axis$children), `[[`, "label"),
+           use.names = FALSE)
+  }
+  expect_identical(labels(axes$children[[1]]), "2")
+  expect_null(labels(axes$children[[2]]))
+  expect_equal(labels(axes$children[[3]]), c("0", "3", "Height (m)"))
+  expect_length(grid::getGrob(plot, "plot-panes")$children, 3)
+})
+
+test_that("facets share the full frame and continuous scale and export one guide", {
+  cloud <- transform(small_cloud(), value = c(0, 10, 20),
+                     year = factor(c("A", "B", "A"), levels = c("B", "A", "C")))
+  colors <- c("#FF0000", "#00FF00", "#0000FF")
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  devices <- grDevices::dev.list()
+  facet <- plot_cloud(
+    cloud, file = file, resolution = 128, edl_strength = 0,
+    points = cloud_points(color_by = "value", palette = colors),
+    facets = cloud_facets("year", ncol = 2), guide = cloud_guide(breaks = c(-5, 0, 10, 20))
+  )
+  expect_identical(grDevices::dev.list(), devices)
+  expect_identical(grid::getGrob(facet, "facet-label-1")$label, "B")
+  expect_identical(grid::getGrob(facet, "facet-label-2")$label, "A")
+  expect_null(grid::getGrob(facet, "facet-label-3"))
+  panel <- function(i) grid::getGrob(facet, paste0("facet-panel-", i))
+  expect_setequal(raster_colors(cloud_raster(panel(1))), c("#000000", "#00FF00"))
+  expect_setequal(raster_colors(cloud_raster(panel(2))), c("#000000", "#FF0000", "#0000FF"))
+  expect_identical(grid::getGrob(panel(1), "plot-axes"), grid::getGrob(panel(2), "plot-axes"))
+  expect_equal(sum(grid::grid.ls(facet, print = FALSE)$name == "cloud-color-guide"), 1)
+  key <- grid::getGrob(force_cloud_grob(facet), "color-breaks")
+  expect_identical(as.numeric(key$label), c(0, 10, 20))
+
+  image <- png::readPNG(file)
+  expect_gt(dim(image)[1], 128)
+  expect_gt(dim(image)[2], 256)
+  guide_pixels <- image[, 258:dim(image)[2], 1:3]
+  expect_true(any(guide_pixels[, , 2] > 0.9 & guide_pixels[, , 1] < 0.1))
+})
+
+test_that("a categorical guide uses the shared mapping and shows missing values", {
+  cloud <- transform(small_cloud(), tree = c("pine", NA, "oak"), group = c(2, 2, 1))
+  points <- cloud_points(color_by = "tree", palette = c("#C80019", "#003DD0"))
+  p <- plot_cloud(cloud, resolution = 128, edl_strength = 0, points = points,
+                  facets = cloud_facets("group"), guide = cloud_guide())
+  guide <- grid::getGrob(force_cloud_grob(p), "cloud-color-guide")
+  expect_true(inherits(guide, "grob"))
+  labels <- grid::grid.ls(guide, print = FALSE)$name
+  key_grobs <- lapply(labels[grepl("^GRID.points", labels)], function(name) grid::getGrob(guide, name))
+  expect_setequal(vapply(key_grobs, function(x) x$gp$col, ""), c("#C80019", "#003DD0", "#B3B3B3"))
+  expect_setequal(raster_colors(cloud_raster(grid::getGrob(p, "facet-panel-2"))),
+                  c("#000000", "#003DD0", "#B3B3B3"))
+  expect_error(plot_cloud(transform(cloud, group = NA_integer_), facets = cloud_facets("group")),
+               "non-missing")
 })

@@ -1,0 +1,130 @@
+#' Facet a point cloud into comparable panels
+#'
+#' Each observed value of an attribute gets a panel. Frame bounds and colour
+#' scales are determined from the full cloud before splitting, so the panels
+#' share one spatial scale, camera, and colour mapping. If requested, one
+#' colour guide describes all panels.
+#'
+#' @param by Name of a numeric, character, factor, or logical column. Values
+#'   must be finite and non-missing; character and factor labels cannot be
+#'   empty. Panels follow factor level order or sorted value order.
+#' @param ncol Maximum number of panels per row. NULL chooses a roughly
+#'   square arrangement.
+#' @return A settings object for the \code{facets} argument of
+#'   \code{\link{plot_cloud}}.
+#' @export
+cloud_facets <- function(by, ncol = NULL) {
+  if (!is.character(by) || length(by) != 1L || is.na(by) || !nzchar(by)) {
+    stop("`by` must be a single column name.", call. = FALSE)
+  }
+  if (!is.null(ncol)) check_cloud_number(ncol, "ncol", 1, Inf, whole = TRUE)
+  cloud_component("cloud_facets", by = by, ncol = ncol)
+}
+
+cloud_panel_groups <- function(data, facets) {
+  if (is.null(facets)) return(NULL)
+  by <- facets$by
+  if (sum(names(data) == by, na.rm = TRUE) != 1L) {
+    stop(sprintf("Facet `by` must match one column in `cloud`; got '%s'.", by), call. = FALSE)
+  }
+  x <- data[[by]]
+  numeric_x <- is.numeric(x) && !is.complex(x)
+  if (!is.null(dim(x)) || !(numeric_x || is.character(x) || is.factor(x) || is.logical(x))) {
+    stop("The facet column must be a numeric, character, factor, or logical vector.", call. = FALSE)
+  }
+  if (anyNA(x) || (numeric_x && any(!is.finite(x))) ||
+      ((is.character(x) || is.factor(x)) && any(x == ""))) {
+    stop("Facet values must be finite, non-missing, and non-empty.", call. = FALSE)
+  }
+  values <- sort(unique(x))
+  groups <- split(seq_along(x), factor(match(x, values), levels = seq_along(values)))
+  names(groups) <- as.character(values)
+  groups
+}
+
+cloud_figure_layout <- function(groups, facets, legend) {
+  n <- length(groups)
+  columns <- if (n == 0L) 1L else if (is.null(facets$ncol)) ceiling(sqrt(n)) else min(n, facets$ncol)
+  rows <- max(1, ceiling(n / columns))
+  list(
+    columns = columns, rows = rows, labels = names(groups),
+    strip_height = if (n > 0) grid::unit(24, "points") else grid::unit(0, "points"),
+    guide_width = if (!is.null(legend)) grid::grobWidth(legend) + grid::unit(18, "points"),
+    guide_height = if (!is.null(legend)) grid::grobHeight(legend) + grid::unit(12, "points")
+  )
+}
+
+cloud_figure_grob <- function(panels, layout, legend) {
+  panel <- if (is.null(layout$labels)) panels[[1L]] else cloud_facet_grob(panels, layout)
+  background <- grid::rectGrob(gp = grid::gpar(fill = "white", col = NA))
+  if (is.null(legend)) {
+    return(grid::gTree(name = "lidRviz-cloud", children = grid::gList(background, panel)))
+  }
+  in_column <- function(grob, column) {
+    grid::gTree(vp = grid::viewport(layout.pos.col = column), children = grid::gList(grob))
+  }
+  grid::gTree(
+    name = "lidRviz-cloud",
+    vp = grid::viewport(layout = grid::grid.layout(
+      1L, 2L, widths = grid::unit.c(grid::unit(1, "null"), layout$guide_width)
+    )),
+    children = grid::gList(background, in_column(panel, 1L), in_column(legend, 2L))
+  )
+}
+
+cloud_facet_grob <- function(panels, layout) {
+  heights <- rep(grid::unit.c(layout$strip_height, grid::unit(1, "null")), layout$rows)
+  cells <- lapply(seq_along(panels), function(i) {
+    row <- 2L * ((i - 1L) %/% layout$columns) + 1L
+    col <- (i - 1L) %% layout$columns + 1L
+    grid::gList(
+      grid::textGrob(layout$labels[i], name = paste0("facet-label-", i),
+                     vp = grid::viewport(layout.pos.row = row, layout.pos.col = col),
+                     gp = grid::gpar(fontface = "bold")),
+      grid::gTree(name = paste0("facet-panel-", i),
+                  vp = grid::viewport(layout.pos.row = row + 1L, layout.pos.col = col),
+                  children = grid::gList(panels[[i]]))
+    )
+  })
+  grid::gTree(
+    name = "cloud-facets",
+    vp = grid::viewport(layout = grid::grid.layout(2L * layout$rows, layout$columns, heights = heights)),
+    children = do.call(grid::gList, cells)
+  )
+}
+
+cloud_png_path <- function(file) {
+  if (is.null(file)) return(NULL)
+  if (!is.character(file) || length(file) != 1L || is.na(file) ||
+      !grepl("\\.png$", file, ignore.case = TRUE)) {
+    stop("`file` must be a single PNG path or NULL.", call. = FALSE)
+  }
+  file <- path.expand(file)
+  if (!dir.exists(dirname(file)) || dir.exists(file)) {
+    stop("`file` must name a PNG in an existing directory.", call. = FALSE)
+  }
+  file
+}
+
+cloud_png_size <- function(layout, resolution, dpi) {
+  size <- c(layout$columns, layout$rows) * resolution
+  if (is.null(layout$labels) && is.null(layout$guide_width)) return(size)
+  ragg::agg_capture(width = 1, height = 1, res = dpi)
+  on.exit(grDevices::dev.off())
+  strip <- grid::convertHeight(layout$strip_height, "inches", valueOnly = TRUE) * dpi
+  size[2] <- size[2] + ceiling(strip * layout$rows)
+  if (!is.null(layout$guide_width)) {
+    size[1] <- size[1] + ceiling(grid::convertWidth(layout$guide_width, "inches", valueOnly = TRUE) * dpi)
+    size[2] <- max(size[2], ceiling(grid::convertHeight(layout$guide_height, "inches", valueOnly = TRUE) * dpi))
+  }
+  size
+}
+
+save_cloud_png <- function(figure, file, resolution, layout) {
+  dpi <- 120 * resolution / 900
+  size <- cloud_png_size(layout, resolution, dpi)
+  ragg::agg_png(file, width = size[1], height = size[2], res = dpi, background = "white")
+  on.exit(grDevices::dev.off())
+  grid::grid.newpage()
+  grid::grid.draw(figure)
+}
