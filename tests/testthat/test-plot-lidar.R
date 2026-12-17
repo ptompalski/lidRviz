@@ -27,6 +27,39 @@ test_that("invalid data and inconsistent framing are rejected before rendering",
   expect_error(plot_lidar(cloud, file = tempfile(fileext = ".jpg")), "PNG path")
 })
 
+test_that("automatic frame limits pad the cloud while explicit bounds are used as supplied", {
+  cloud <- transform(small_cloud(), Z = c(50, 60, 70))
+  frame <- cloud_frame_settings(cloud, NULL, NULL, NULL, NULL)
+  expect_equal(frame$center, c(700000, 5200000))
+  expect_equal(frame$plot_width, 4.4)
+  expect_equal(frame$zlim, c(49, 71))
+
+  center <- c(700001, 5200000)
+  fixed <- cloud_frame_settings(cloud, center, 6, c(50, 70), NULL)
+  expect_identical(fixed$center, center)
+  expect_identical(fixed$plot_width, 6)
+  expect_identical(fixed$zlim, c(50, 70))
+  expect_equal(cloud_frame_settings(cloud, center, NULL, NULL, NULL)$plot_width, 6.6)
+})
+
+test_that("constant heights and single points still have room in the automatic frame", {
+  cloud <- transform(small_cloud(), Z = 50)
+  frame <- cloud_frame_settings(cloud, NULL, NULL, NULL, NULL)
+  expect_equal(frame$zlim, c(49.8, 50.2))
+  single <- cloud_frame_settings(cloud[1, ], NULL, NULL, NULL, NULL)
+  expect_equal(single$plot_width, 1)
+  expect_equal(single$zlim, c(49.95, 50.05))
+})
+
+test_that("automatic frame padding does not change the height colour range", {
+  draw <- function(...) {
+    cloud_raster(plot_lidar(small_cloud(), ..., resolution = 128, edl_strength = 0,
+                            palette = c("#FF0000", "#0000FF")))
+  }
+  expect_setequal(raster_colors(draw()), c("#000000", "#FF0000", "#0000FF"))
+  expect_setequal(raster_colors(draw(zlim = c(-1, 6))), c("#000000", "#FF0000"))
+})
+
 test_that("PNG export is square and preserves the caller's graphics devices", {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
@@ -168,6 +201,64 @@ test_that("axes can use separate breaks, titles, and grid visibility", {
   expect_length(grid::getGrob(plot, "plot-panes")$children, 3)
 })
 
+test_that("all tick labels share the same clearance without crowding the Z title", {
+  plot <- plot_lidar(
+    small_cloud(), resolution = 128,
+    axes = axis_style(x_label = "X (m)", y_label = "Y (m)",
+                      z_breaks = c(-0.25, 1, 4), z_label = "Height (m)")
+  )
+  axes <- grid::getGrob(plot, "plot-axes")$children
+  x <- axes[[1]]$children
+  y <- axes[[2]]$children
+  z <- axes[[3]]$children
+  expect_identical(x[[3]]$vjust, 1)
+  expect_identical(y[[3]]$hjust, 0)
+  expect_identical(z[[3]]$hjust, 0)
+  expect_true(all(as.numeric(y[[3]]$y) < as.numeric(y[[2]]$y1)))
+  gaps <- c(as.numeric(x[[2]]$y1) - as.numeric(x[[3]]$y),
+            as.numeric(y[[3]]$x) - as.numeric(y[[2]]$x1),
+            as.numeric(z[[3]]$x) - as.numeric(z[[2]]$x1))
+  expect_gt(gaps[1], 0)
+  expect_equal(gaps, rep(gaps[1], length(gaps)))
+
+  grDevices::pdf(NULL, width = 5, height = 5)
+  on.exit(grDevices::dev.off())
+  grid::grid.draw(plot)
+  edge <- function(grob, side) {
+    grid::convertX(grid::grobX(grob, side), "npc", valueOnly = TRUE)
+  }
+  expect_gt(edge(z[[4]], "west"), edge(z[[3]], "east"))
+})
+
+test_that("numeric axis labels can be hidden without removing marks, grid, or titles", {
+  draw <- function(show_tick_labels) {
+    plot_lidar(small_cloud(), resolution = 128,
+               axes = axis_style(z_label = "Height (m)", show_tick_labels = show_tick_labels))
+  }
+  full <- draw(TRUE)
+  hidden <- draw(FALSE)
+  marks <- function(plot) {
+    axes <- grid::getGrob(plot, "plot-axes")$children
+    lapply(unname(axes), function(axis) axis$children[[2]][c("x0", "x1", "y0", "y1")])
+  }
+  expect_identical(marks(hidden), marks(full))
+  axes <- grid::getGrob(hidden, "plot-axes")$children
+  expect_equal(lengths(lapply(axes, `[[`, "children")), c(2L, 2L, 3L), ignore_attr = TRUE)
+  expect_identical(axes[[3]]$children[[3]]$label, "Height (m)")
+  expect_identical(length(grid::getGrob(hidden, "plot-panes")$children),
+                   length(grid::getGrob(full, "plot-panes")$children))
+})
+
+test_that("a plot with no axes, grid, or panes still renders its point cloud", {
+  plot <- plot_lidar(
+    small_cloud(), resolution = 128,
+    axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
+  )
+  expect_s3_class(grid::getGrob(plot, "plot-axes"), "null")
+  expect_s3_class(grid::getGrob(plot, "plot-panes"), "null")
+  expect_true(any(cloud_raster(plot) != "#00000000"))
+})
+
 test_that("facets share the full frame and continuous scale and export one guide", {
   cloud <- transform(small_cloud(), value = c(0, 10, 20),
                      year = factor(c("A", "B", "A"), levels = c("B", "A", "C")))
@@ -188,6 +279,12 @@ test_that("facets share the full frame and continuous scale and export one guide
   expect_setequal(raster_colors(cloud_raster(panel(1))), c("#000000", "#00FF00"))
   expect_setequal(raster_colors(cloud_raster(panel(2))), c("#000000", "#FF0000", "#0000FF"))
   expect_identical(grid::getGrob(panel(1), "plot-axes"), grid::getGrob(panel(2), "plot-axes"))
+  axis_lines <- function(plot) {
+    lapply(unname(grid::getGrob(plot, "plot-axes")$children), function(axis) {
+      axis$children[[1]][c("x", "y")]
+    })
+  }
+  expect_identical(axis_lines(panel(1)), axis_lines(plot_lidar(cloud, resolution = 128)))
   expect_equal(sum(grid::grid.ls(facet, print = FALSE)$name == "cloud-color-guide"), 1)
   key <- grid::getGrob(force_cloud_grob(facet), "color-breaks")
   expect_identical(as.numeric(key$label), c(0, 10, 20))

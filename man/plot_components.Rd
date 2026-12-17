@@ -31,7 +31,8 @@ axis_style(
   show_grid = TRUE,
   show_panes = TRUE,
   text_size = 12,
-  text_color = "#253037"
+  text_color = "#253037",
+  show_tick_labels = TRUE
 )
 }
 \arguments{
@@ -53,6 +54,9 @@ grid lines, and background panes, respectively.}
 \item{text_size}{Size of tick labels in points; titles are two points larger.}
 
 \item{text_color}{Colour of the axes, tick marks, and labels.}
+
+\item{show_tick_labels}{Logical; show the numeric tick labels. Tick marks
+and grid lines are unaffected.}
 }
 \value{
 A settings object for the corresponding argument to

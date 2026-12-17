@@ -16,6 +16,8 @@
 #'   grid lines, and background panes, respectively.
 #' @param text_size Size of tick labels in points; titles are two points larger.
 #' @param text_color Colour of the axes, tick marks, and labels.
+#' @param show_tick_labels Logical; show the numeric tick labels. Tick marks
+#'   and grid lines are unaffected.
 #' @return A settings object for the corresponding argument to
 #'   \code{\link{plot_lidar}}.
 #'
@@ -47,7 +49,7 @@ eye_dome <- function(strength = NULL) {
 axis_style <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
                        x_label = NULL, y_label = NULL, z_label = NULL,
                        show_axes = TRUE, show_grid = TRUE, show_panes = TRUE,
-                       text_size = 12, text_color = "#253037") {
+                       text_size = 12, text_color = "#253037", show_tick_labels = TRUE) {
   for (name in c("x_breaks", "y_breaks", "z_breaks")) {
     breaks <- get(name)
     if (!is.null(breaks) && !finite_cloud_vector(breaks, length(breaks))) {
@@ -55,7 +57,7 @@ axis_style <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
     }
   }
   for (name in c("x_label", "y_label", "z_label")) check_cloud_label(get(name), name)
-  for (name in c("show_axes", "show_grid", "show_panes")) {
+  for (name in c("show_axes", "show_grid", "show_panes", "show_tick_labels")) {
     value <- get(name)
     if (!identical(value, TRUE) && !identical(value, FALSE)) {
       stop(sprintf("`%s` must be TRUE or FALSE.", name), call. = FALSE)
@@ -67,7 +69,8 @@ axis_style <- function(x_breaks = NULL, y_breaks = NULL, z_breaks = NULL,
   cloud_component("axis_style", x_breaks = x_breaks, y_breaks = y_breaks, z_breaks = z_breaks,
                   x_label = x_label, y_label = y_label, z_label = z_label,
                   show_axes = show_axes, show_grid = show_grid, show_panes = show_panes,
-                  text_size = text_size, text_color = text_color)
+                  text_size = text_size, text_color = text_color,
+                  show_tick_labels = show_tick_labels)
 }
 
 cloud_component <- function(class, ...) {

@@ -42,11 +42,14 @@ pair in the input coordinate system. Defaults to the midpoint of the
 input's XY bounds.}
 
 \item{plot_width}{The side length of the square plot frame, in metres.
-Defaults to the smallest width that contains all points around
-\code{center}, or 1 m if all XY coordinates are at the centre.}
+Defaults to the smallest square around \code{center} that encloses
+the cloud, padded on each side by 5\% of its width. If all XY
+coordinates are at the centre, the default width is 1 m.}
 
 \item{zlim}{The lower and upper bounds of the vertical frame, in metres.
-The default includes all heights as well as -0.5 m and 0 m.}
+Defaults to the cloud's height range with 5\% of its span added at
+each end. For a constant height, the margin is 5\% of the enclosing
+square's unpadded width (using at least 1 m as the reference width).}
 
 \item{height_range}{An alternative to \code{color_range} for continuous
 colouring by \code{Z}. Do not supply both.}
@@ -81,10 +84,11 @@ categorical. Use \code{"categorical"} for numeric IDs or class codes.}
 
 \item{color_range}{The lower and upper limits for continuous colouring.
 Values outside these limits use the nearest endpoint colour. Defaults
-to the finite data range, except for \code{"Z"}, which uses \code{zlim}
-with its lower limit raised to zero if the frame spans positive
-heights. A constant attribute without explicit limits uses a middle
-palette colour.}
+to the finite data range, except for \code{"Z"}, which uses explicit
+\code{zlim} or the data range extended to include -0.5 m and 0 m,
+with its lower limit raised to zero if the upper limit is positive.
+Automatic frame padding does not affect the colour scale. A constant
+attribute with a zero-width colour range uses a middle palette colour.}
 
 \item{points, camera, axes, lighting}{Optional reusable settings from
 \code{\link{point_style}()}, \code{\link{camera_view}()},
@@ -94,7 +98,8 @@ Non-NULL settings override their individual argument counterparts.}
 \item{guide}{An optional \code{\link{color_guide}()} for the point colours.}
 
 \item{facets}{Optional \code{\link{facet_by}()} settings to split the
-cloud into panels with shared frame, camera, and colour scale.}
+cloud into panels with a shared frame, camera, and colour scale.
+Automatic limits are calculated from the full cloud before splitting.}
 }
 \value{
 A \pkg{grid} grob containing the rendered point cloud and plot
@@ -110,7 +115,8 @@ the axes or background.
 }
 \details{
 The function does not normalize, clip, or subsample the cloud. The frame
-must enclose all supplied points. The horizontal axes show distances
+must enclose all supplied points. Explicit \code{plot_width} and
+\code{zlim} values are used without padding. The horizontal axes show distances
 within the plot frame rather than absolute coordinates. For comparisons,
 supply the same \code{center}, \code{plot_width}, \code{zlim}, and
 \code{color_range} (or a shared named palette for categorical colours),

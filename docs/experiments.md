@@ -90,41 +90,24 @@ For the steeper companion view (`output/plots-oblique/overview.png`), use `LIDRV
 
 `LIDRVIZ_LAS` selects the plot preset instead of the Megaplot crop. It uses a 30 m circular framing envelope, a shared 0–35 m height legend, 960 × 960 panels, a nominal 4 px point diameter and 32 ray samples by default. It expects already normalized heights in `[-0.5, 35]` m; it does not renormalize, clip, or rescale the input. All three PRF clouds fit this preset and use every return. Other plot width and resolution settings can be overridden with the variables below. When using `LIDRVIZ_OUTPUT_DIR`, it is the parent of the individual plot directories.
 
-## Reproduce the README figure
+## Reproduce the README figures
 
-From the repository root, load the local height-normalized ULS clip and estimate
-tree IDs (`lidR` and the LAS file are not bundled with `lidRviz`):
+From the repository root, run the figure script with `pkgload` and `lidR`
+available and the original height-normalized ULS clip at
+`data/las/broadleaf/plot_2048.las`. The LAS file is local and is not included
+in the repository or the package.
 
-```r
-library(lidRviz)
-pointcloud <- lidR::readLAS("data/las/broadleaf/plot_2048.las", select = "xyzic")
-pointcloud <- lidR::segment_trees(pointcloud, lidR::li2012())
-pointcloud$treeID[pointcloud$Classification == 2L] <- NA_integer_
+```sh
+Rscript scripts/render_readme_figure.R
 ```
 
-Run the [three individual README examples](../README.md#examples) with
-`resolution = 600` in each `plot_lidar()` call. Then arrange the three plots side
-by side:
+The script loads `lidRviz` from the checkout and regenerates
+`docs/plot-cloud-examples.png` and `docs/plot-cloud-height-styles.png`.
+To update `README.md` after editing `README.Rmd`, use `rmarkdown` and Pandoc.
+This step only links the existing PNGs and does not need the LAS file.
 
-```r
-panels <- list("Height above ground" = height, "Tree ID" = trees, "Intensity" = intensity)
-panel_px <- 600L
-ragg::agg_png("docs/plot-cloud-examples.png", width = length(panels) * panel_px,
-              height = panel_px + 48L, res = 120, background = "white")
-grid::grid.newpage()
-grid::pushViewport(grid::viewport(layout = grid::grid.layout(
-  2L, length(panels), heights = grid::unit(c(48L, panel_px), "null")
-)))
-for (i in seq_along(panels)) {
-  grid::pushViewport(grid::viewport(layout.pos.row = 1L, layout.pos.col = i))
-  grid::grid.text(names(panels)[i], gp = grid::gpar(fontsize = 20, fontface = "bold"))
-  grid::popViewport()
-  grid::pushViewport(grid::viewport(layout.pos.row = 2L, layout.pos.col = i))
-  grid::grid.draw(panels[[i]])
-  grid::popViewport()
-}
-grid::popViewport()
-invisible(grDevices::dev.off())
+```sh
+Rscript -e 'rmarkdown::render("README.Rmd")'
 ```
 
 ## Reproduce the Megaplot run

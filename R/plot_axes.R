@@ -11,6 +11,7 @@ plot_panes_grob <- function(settings, project) {
   axes <- settings$axes
   show_grid <- !identical(axes$show_grid, FALSE)
   show_panes <- !identical(axes$show_panes, FALSE)
+  if (!show_grid && !show_panes) return(grid::nullGrob(name = "plot-panes"))
   h <- settings$plot_width / 2
   mid <- mean(settings$zlim)
   b <- settings$zlim[1] - mid
@@ -53,22 +54,53 @@ plot_axes_grob <- function(settings, project, show_titles = FALSE, height_title_
   if (identical(axes$show_axes, FALSE)) return(grid::nullGrob(name = "plot-axes"))
   ink <- if (is.null(axes$text_color)) "#253037" else axes$text_color
   text_size <- if (is.null(axes$text_size)) 12 else axes$text_size
-  axis <- function(start, end, values, from, to, delta, title, title_offset, rotation = 0) {
+  show_tick_labels <- !identical(axes$show_tick_labels, FALSE)
+  label_gap <- 0.01375
+  axis <- function(start, end, values, from, to, delta, title, title_offset,
+                   rotation = 0, labels_to_right = TRUE) {
     uv <- project(rbind(start, end))
+    tick_labels <- NULL
     ticks <- if (length(values)) {
       fraction <- (values - from) / (to - from)
       xy <- project(outer(1 - fraction, start) + outer(fraction, end))
+      tip_x <- xy[, 1] + delta[1]
+      tip_y <- xy[, 2] + delta[2]
+      if (show_tick_labels) {
+        gap_scale <- label_gap / if (labels_to_right) delta[1] else -delta[2]
+        tick_labels <- grid::textGrob(
+          values, tip_x + gap_scale * delta[1], tip_y + gap_scale * delta[2],
+          hjust = if (labels_to_right) 0 else 0.5,
+          vjust = if (labels_to_right) 0.5 else 1,
+          gp = grid::gpar(col = ink, fontsize = text_size)
+        )
+      }
       grid::gList(
-        grid::segmentsGrob(xy[, 1], xy[, 2], xy[, 1] + delta[1], xy[, 2] + delta[2],
+        grid::segmentsGrob(xy[, 1], xy[, 2], tip_x, tip_y,
                            gp = grid::gpar(col = ink, lwd = 1.2)),
-        grid::textGrob(values, xy[, 1] + 2.25 * delta[1], xy[, 2] + 2.25 * delta[2],
-                       gp = grid::gpar(col = ink, fontsize = text_size))
+        tick_labels
       )
     }
     title_grob <- if (!is.null(title)) {
       middle <- drop(project(rbind((start + end) / 2))) + title_offset
-      grid::textGrob(title, middle[1], middle[2], rot = rotation,
-                     gp = grid::gpar(col = ink, fontsize = text_size + 2))
+      label <- grid::textGrob(title, middle[1], middle[2], rot = rotation,
+                              gp = grid::gpar(col = ink, fontsize = text_size + 2))
+      if (!is.null(tick_labels)) {
+        if (rotation == 90) {
+          label$x <- grid::unit.pmax(
+            label$x,
+            grid::grobX(tick_labels, "east") + grid::unit(2, "points") + grid::grobWidth(label) / 2
+          )
+        } else {
+          # Measure the largest tick label without its position along the axis.
+          label_size <- grid::textGrob(values, gp = tick_labels$gp)
+          if (labels_to_right) {
+            label$x <- label$x + grid::grobWidth(label_size) / 2
+          } else {
+            label$y <- label$y - grid::grobHeight(label_size) / 2
+          }
+        }
+      }
+      label
     }
     grid::gTree(children = grid::gList(
       grid::linesGrob(uv[, 1], uv[, 2], gp = grid::gpar(col = ink, lwd = 1.4)),
@@ -85,7 +117,7 @@ plot_axes_grob <- function(settings, project, show_titles = FALSE, height_title_
   z_label <- if (show_titles) "Height above ground (m)" else axes$z_label
   grid::gTree(name = "plot-axes", children = grid::gList(
     axis(c(-h, b, h), c(h, b, h), settings$x_ticks, 0, 2 * h, c(-0.005, -0.013),
-         x_label, c(-0.01, -0.059)),
+         x_label, c(-0.01, -0.059), labels_to_right = FALSE),
     axis(c(h, b, h), c(h, b, -h), y_ticks, 0, 2 * h, c(0.011, -0.008),
          y_label, c(0.059, -0.036)),
     axis(c(h, b, -h), c(h, t, -h), settings$z_ticks, settings$zlim[1], settings$zlim[2],

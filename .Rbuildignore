@@ -1,4 +1,5 @@
 ^\.Rprofile$
+^README\.Rmd$
 ^renv$
 ^renv\.lock$
 ^scripts$

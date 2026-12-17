@@ -41,6 +41,7 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
   if (!is.null(color_range)) {
     check_cloud_limits(color_range, range_name)
   } else if (color_by == "Z") {
+    if (is.null(zlim)) zlim <- c(min(-0.5, values), max(0, values))
     color_range <- if (zlim[2] > 0) c(max(0, zlim[1]), zlim[2]) else zlim
   }
   if (is.null(palette)) palette <- viridisLite::viridis(128)
