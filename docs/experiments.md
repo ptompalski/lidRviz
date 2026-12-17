@@ -92,35 +92,8 @@ For the steeper companion view (`output/plots-oblique/overview.png`), use `LIDRV
 
 ## Reproduce the README figure
 
-From the repository root, render the three local LAS files on the same 30 m frame and 0–45 m colour scale. Draw only the plot panels, without titles or legends, and trim their horizontal margins without shrinking the plots:
-
-```r
-paths <- file.path("data", "las", c(
-  "broadleaf/plot_1785.las", "conifer/plot_1908.las", "wetland-treed/plot_2843.las"
-))
-panel_px <- 900
-column_px <- 640
-left_trim_px <- 154
-panels <- lapply(seq_along(paths), function(i) {
-  cloud <- lidR::readLAS(paths[i], select = "xyz")
-  figure <- lidRviz::plot_cloud(cloud, plot_width = 30, zlim = c(-0.5, 45),
-                               height_range = c(0, 45), resolution = panel_px)
-  panel <- grid::getGrob(figure, "cloud-panel")
-  panel_vp <- grid::vpStack(
-    grid::viewport(layout.pos.col = i, clip = "on"),
-    grid::viewport(x = -left_trim_px / column_px, width = panel_px / column_px, just = "left")
-  )
-  grid::editGrob(panel, name = paste0("plot-", i), vp = panel_vp)
-})
-figure <- grid::gTree(
-  vp = grid::viewport(layout = grid::grid.layout(1, length(paths))),
-  children = do.call(grid::gList, panels)
-)
-ragg::agg_png("docs/plot-cloud-examples.png", width = column_px * length(paths), height = panel_px,
-              res = 120, background = "white")
-grid::grid.draw(figure)
-grDevices::dev.off()
-```
+Run the [three-panel README example](../README.md#one-plot-three-ways-to-colour-it)
+from the repository root to regenerate `docs/plot-cloud-examples.png`.
 
 ## Reproduce the Megaplot run
 
