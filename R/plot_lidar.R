@@ -12,7 +12,8 @@
 #'   and \code{Z} must already be height above ground. Other columns can be
 #'   used to colour points without changing their positions.
 #' @param file An optional PNG path in an existing directory. An existing
-#'   file at that path is overwritten.
+#'   file at that path is overwritten. When supplied, the figure is saved
+#'   at its native size and is not automatically displayed.
 #' @param center The centre of the square plot frame, as an \code{X, Y}
 #'   pair in the input coordinate system. Defaults to the midpoint of the
 #'   input's XY bounds.
@@ -63,9 +64,12 @@
 #'   Automatic limits are calculated from the full cloud before splitting.
 #'
 #' @return A \pkg{grid} grob containing the rendered point cloud and plot
-#'   frame. Draw it with \code{grid::grid.draw()}. The grob is not drawn to
-#'   the current device. Resizing it for composition scales the rasterized
-#'   point layer along with the panel.
+#'   frame, returned invisibly when \code{file} is supplied. At the console,
+#'   an unassigned result is automatically printed to the active graphics
+#'   device. Assign the result to keep it without drawing; use
+#'   \code{print()} to display it on a new page or \code{grid::grid.draw()}
+#'   to draw it on the current page. Resizing for composition scales the
+#'   rasterized point layer along with the panel.
 #'
 #' @details
 #' The function does not normalize, clip, or subsample the cloud. The frame
@@ -78,6 +82,10 @@
 #' numeric values, and empty category labels are coloured grey. The
 #' renderer is intended for plot-scale point clouds.
 #'
+#' For other export formats, pass a saved grob explicitly as the \code{plot}
+#' argument to \code{ggplot2::ggsave()}, if installed. In vector formats
+#' such as PDF and SVG, the point layer remains rasterized.
+#'
 #' @examples
 #' cloud <- data.frame(
 #'   X = c(700001, 700002, 700003, 700004),
@@ -85,9 +93,7 @@
 #'   Z = c(0, 3, 6, 8),
 #'   tree_id = c(1L, 1L, 2L, 2L)
 #' )
-#' figure <- plot_lidar(data = cloud, resolution = 256)
-#' grid::grid.newpage()
-#' grid::grid.draw(figure)
+#' plot_lidar(data = cloud, resolution = 256)
 #' tree_figure <- plot_lidar(cloud, color_by = "tree_id",
 #'                           color_mode = "categorical", resolution = 256)
 #' comparison <- plot_lidar(
@@ -159,8 +165,19 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
   }
   layout <- cloud_figure_layout(groups, facets, legend)
   figure <- cloud_figure_grob(panels, layout, legend)
-  if (!is.null(file)) save_cloud_png(figure, file, resolution, layout)
+  class(figure) <- c("lidRviz_plot", class(figure))
+  if (!is.null(file)) {
+    save_cloud_png(figure, file, resolution, layout)
+    return(invisible(figure))
+  }
   figure
+}
+
+#' @export
+print.lidRviz_plot <- function(x, ...) {
+  grid::grid.newpage()
+  grid::grid.draw(x)
+  invisible(x)
 }
 
 cloud_frame_settings <- function(data, center, plot_width, zlim, axes) {

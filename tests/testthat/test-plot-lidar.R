@@ -60,12 +60,28 @@ test_that("automatic frame padding does not change the height colour range", {
   expect_setequal(raster_colors(draw(zlim = c(-1, 6))), c("#000000", "#FF0000"))
 })
 
-test_that("PNG export is square and preserves the caller's graphics devices", {
+test_that("a bare plot call draws on a new page but assignment does not", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  grid::grid.rect(name = "previous-plot")
+
+  expect_output(withAutoprint(p <- plot_lidar(small_cloud(), resolution = 128), echo = FALSE), NA)
+  expect_s3_class(p, "grob")
+  expect_null(grid::grid.get("lidRviz-cloud"))
+  expect_s3_class(grid::grid.get("previous-plot"), "rect")
+
+  expect_output(withAutoprint(plot_lidar(small_cloud(), resolution = 128), echo = FALSE), NA)
+  expect_s3_class(grid::grid.get("lidRviz-cloud"), "grob")
+  expect_null(grid::grid.get("previous-plot"))
+})
+
+test_that("PNG export is square, silent, and preserves the caller's graphics devices", {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   devices <- grDevices::dev.list()
-  p <- plot_lidar(small_cloud(), file = file, resolution = 128)
-  expect_s3_class(p, "grob")
+  result <- withVisible(plot_lidar(small_cloud(), file = file, resolution = 128))
+  expect_s3_class(result$value, "grob")
+  expect_false(result$visible)
   expect_identical(grDevices::dev.list(), devices)
   img <- png::readPNG(file)
   expect_equal(dim(img)[1:2], c(128, 128))

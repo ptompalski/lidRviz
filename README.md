@@ -30,6 +30,11 @@ loaded with `lidR::readLAS()`. Install `lidR` if needed
 with `treeID` and `Intensity` attributes for the second and third
 examples.
 
+Run `plot_lidar(pointcloud)` at the console to display the figure in the
+Plots pane. Assign it to a variable to build it without drawing, then
+use `print()` to display it later or `grid::grid.draw()` to draw it as
+part of a larger figure.
+
 ``` r
 # Height above ground (default)
 height <- plot_lidar(pointcloud, plot_width = 30)
@@ -41,6 +46,19 @@ trees <- plot_lidar(pointcloud, plot_width = 30,
 # Intensity
 intensity <- plot_lidar(pointcloud, plot_width = 30, color_by = "Intensity",
                         palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+```
+
+### Saving figures
+
+Use `file` to save a PNG at its native size without opening a plot in
+the Plots pane. For TIFF or other formats, pass the figure explicitly to
+`ggplot2::ggsave()` if ggplot2 is installed. In vector formats such as
+PDF and SVG, the axes and text can stay vector graphics, but the point
+layer remains rasterized.
+
+``` r
+plot_lidar(pointcloud, file = "cloud.png")
+ggplot2::ggsave("cloud.tiff", plot = height, width = 6, height = 6, dpi = 300)
 ```
 
 ### Height styles
