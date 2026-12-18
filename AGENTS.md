@@ -2,7 +2,7 @@
 
 ## Project context
 
-`lidRviz` is an R package for creating reproducible, publication-quality figures from forestry LiDAR point clouds. The current scope is static, plot-scale rendering without an interactive viewer. `plot_lidar(data, ...)` accepts a `lidR` LAS object or a data frame with finite `X`, `Y`, and `Z` columns in metres. `Z` must already be height above ground: the renderer does not normalize or subsample the input. It returns a `grid` grob and can optionally write a PNG.
+`lidRviz` is an R package for creating reproducible, publication-quality figures from forestry LiDAR point clouds. The current scope is static, plot-scale rendering without an interactive viewer. `plot_lidar(data, ...)` accepts a `lidR` LAS object or a data frame with finite `X`, `Y`, and `Z` columns in metres. `Z` must already be height above ground. View thinning can reduce dense panels at render time without modifying the input. The function returns a `grid` grob and can optionally write a PNG.
 
 Point style, camera, axes, lighting, facets, and colour guides have reusable settings. Facets are for comparing subsets of one input: they share the spatial frame, camera, and colour scale. Compose separate grobs when panels need different colour attributes or scales. The current 3D renderer is independent of ggplot2.
 

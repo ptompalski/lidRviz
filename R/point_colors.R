@@ -1,6 +1,7 @@
 cloud_missing_color <- "#B3B3B3"
 
-cloud_color_scale <- function(data, color_by, color_mode, color_range, height_range, palette, zlim) {
+cloud_color_scale <- function(data, color_by, color_mode, color_range, height_range, palette,
+                              zlim, z_extent) {
   if (!is.character(color_by) || length(color_by) != 1L || is.na(color_by) ||
       !nzchar(color_by)) {
     stop("`color_by` must be a single column name.", call. = FALSE)
@@ -41,34 +42,37 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
   if (!is.null(color_range)) {
     check_cloud_limits(color_range, range_name)
   } else if (color_by == "Z") {
-    if (is.null(zlim)) zlim <- c(min(-0.5, values), max(0, values))
-    color_range <- if (zlim[2] > 0) c(max(0, zlim[1]), zlim[2]) else zlim
+    color_range <- cloud_height_color_limits(z_extent, zlim)
   }
   if (is.null(palette)) palette <- viridisLite::viridis(128)
   palette <- opaque_point_palette(palette, minimum = 2L)
 
-  valid <- is.finite(values)
-  colors <- rep(cloud_missing_color, length(values))
-  if (is.null(color_range) && any(valid)) {
-    color_range <- range(values[valid])
-    if (color_range[1] != color_range[2]) check_cloud_limits(color_range, range_name)
-  }
-  if (!is.null(color_range)) {
-    if (color_range[1] == color_range[2]) {
-      palette <- palette[ceiling(length(palette) / 2)]
-      colors[valid] <- palette
-    } else {
-      colors[valid] <- scale_point_colors(values[valid], color_range, palette)
+  missing <- FALSE
+  if (color_by != "Z") {
+    valid <- is.finite(values)
+    missing <- !all(valid)
+    if (is.null(color_range) && any(valid)) {
+      if (missing) values <- values[valid]
+      color_range <- c(min(values), max(values))
+      if (color_range[1] != color_range[2]) check_cloud_limits(color_range, range_name)
     }
   }
-  list(mode = "continuous", column = color_by, colors = colors, palette = palette,
-       limits = color_range, missing = any(!valid))
+  if (!is.null(color_range) && color_range[1] == color_range[2]) {
+    palette <- palette[ceiling(length(palette) / 2)]
+  }
+  list(mode = "continuous", column = color_by, palette = palette,
+       limits = color_range, missing = missing)
+}
+
+cloud_height_color_limits <- function(z, zlim) {
+  if (is.null(zlim)) zlim <- c(min(-0.5, z), max(0, z))
+  if (zlim[2] > 0) c(max(0, zlim[1]), zlim[2]) else zlim
 }
 
 categorical_color_scale <- function(values, palette, color_by) {
-  valid <- if (is.numeric(values)) is.finite(values) else !is.na(values)
-  if (is.character(values) || is.factor(values)) valid <- valid & values != ""
-  categories <- sort(unique(values[valid]))
+  valid <- cloud_color_valid(values)
+  missing <- !all(valid)
+  categories <- sort(unique(if (missing) values[valid] else values))
   if (is.null(palette)) {
     palette <- grDevices::hcl.colors(length(categories), "Dark 3")
   } else {
@@ -87,11 +91,28 @@ categorical_color_scale <- function(values, palette, color_by) {
       stop("`palette` needs at least one colour per observed category.", call. = FALSE)
     }
   }
-  colors <- rep(cloud_missing_color, length(values))
-  colors[valid] <- palette[match(values[valid], categories)]
-  list(mode = "categorical", column = color_by, colors = colors,
+  list(mode = "categorical", column = color_by, categories = categories,
        palette = palette[seq_along(categories)], labels = as.character(categories),
-       missing = any(!valid))
+       missing = missing)
+}
+
+cloud_color_valid <- function(values) {
+  valid <- if (is.numeric(values)) is.finite(values) else !is.na(values)
+  if (is.character(values) || is.factor(values)) valid <- valid & values != ""
+  valid
+}
+
+cloud_point_colors <- function(values, scale) {
+  colors <- rep(cloud_missing_color, length(values))
+  valid <- cloud_color_valid(values)
+  if (scale$mode == "categorical") {
+    colors[valid] <- scale$palette[match(values[valid], scale$categories)]
+  } else if (!is.null(scale$limits)) {
+    colors[valid] <- if (length(scale$palette) == 1L) scale$palette else {
+      scale_point_colors(values[valid], scale$limits, scale$palette)
+    }
+  }
+  colors
 }
 
 opaque_point_palette <- function(palette, minimum = 1L) {

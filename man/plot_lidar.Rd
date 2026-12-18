@@ -25,7 +25,8 @@ plot_lidar(
   axes = NULL,
   lighting = NULL,
   guide = NULL,
-  facets = NULL
+  facets = NULL,
+  view_thinning = "auto"
 )
 }
 \arguments{
@@ -101,6 +102,11 @@ Non-NULL settings override their individual argument counterparts.}
 \item{facets}{Optional \code{\link{facet_by}()} settings to split the
 cloud into panels with a shared frame, camera, and colour scale.
 Automatic limits are calculated from the full cloud before splitting.}
+
+\item{view_thinning}{\code{"auto"} (default) thins panels with more than
+500,000 input points. \code{TRUE} always thins and \code{FALSE} never
+thins. Each panel keeps the nearest point per screen-space cell, using
+a finer grid for smaller points or higher panel resolutions.}
 }
 \value{
 A \pkg{grid} grob containing the rendered point cloud and plot
@@ -120,8 +126,12 @@ Lighting uses camera-linear depth to shade the point layer without shading
 the axes or background.
 }
 \details{
-The function does not normalize, clip, or subsample the cloud. The frame
-must enclose all supplied points. Explicit \code{plot_width} and
+The function does not normalize or clip the cloud. View thinning affects
+only rendering and is an approximation: points in the same cell may
+cover slightly different pixels. The frame and colour scale are derived
+from the full input, even when thinning. To inspect or reuse the selected
+rows with an explicit grid size, use \code{\link{thin_lidar_view}}.
+The frame must enclose all supplied points. Explicit \code{plot_width} and
 \code{zlim} values are used without padding. The horizontal axes show distances
 within the plot frame rather than absolute coordinates. For comparisons,
 supply the same \code{center}, \code{plot_width}, \code{zlim}, and

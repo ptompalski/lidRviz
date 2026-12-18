@@ -8,8 +8,19 @@ scale_point_colors <- function(values, limits, palette) {
   palette[index]
 }
 
-local_cloud_points <- function(data, center, zlim) {
-  cbind(x = data$X - center[1], y = data$Z - mean(zlim), z = center[2] - data$Y)
+cloud_coordinate_bounds <- function(data) {
+  limits <- function(x) c(min(x), max(x))
+  bounds <- lapply(list(X = data$X, Y = data$Y, Z = data$Z), limits)
+  if (!all(is.finite(unlist(bounds)))) {
+    stop("X, Y, and Z must be finite numeric vectors.", call. = FALSE)
+  }
+  bounds
+}
+
+local_cloud_points <- function(data, center, zlim, rows = NULL) {
+  coordinates <- function(x) if (is.null(rows)) x else x[rows]
+  cbind(x = coordinates(data$X) - center[1], y = coordinates(data$Z) - mean(zlim),
+        z = center[2] - coordinates(data$Y))
 }
 
 cloud_view <- function(azimuth, elevation) {
@@ -22,6 +33,19 @@ cloud_view <- function(azimuth, elevation) {
   view <- diag(4)
   view[1:3, 1:3] <- rbind(right, up, towards)
   view
+}
+
+cloud_camera_frame <- function(settings, options) {
+  camera <- list(view = cloud_view(options$azimuth, options$elevation))
+  frame <- if (options$projection == "orthographic") {
+    plot_orthographic_frame(settings, camera, fit = TRUE)
+  } else {
+    cloud_perspective_frame(settings, camera, fit = TRUE, fov = options$fov)
+  }
+  if (!is.finite(frame$distance) || frame$distance <= 0) {
+    stop("The requested plot frame cannot be represented at this scale.", call. = FALSE)
+  }
+  list(camera = camera, frame = frame)
 }
 
 plot_box_corners <- function(settings) {

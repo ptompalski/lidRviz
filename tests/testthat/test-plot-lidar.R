@@ -361,3 +361,34 @@ test_that("a categorical guide uses the shared mapping and shows missing values"
   expect_error(plot_lidar(transform(cloud, group = NA_integer_), facets = facet_by("group")),
                "non-missing")
 })
+
+test_that("forced view thinning uses the effective camera and point diameter", {
+  cloud <- expand.grid(X = seq(-2, 2, length.out = 26), Y = seq(-2, 2, length.out = 26),
+                       Z = c(0, 3, 5))
+  view <- camera_view(azimuth = 125, elevation = 43, projection = "orthographic")
+  preview <- thin_lidar_view(cloud, resolution = 128, camera = view, bins = 40)
+  draw <- function(...) {
+    cloud_raster(plot_lidar(cloud, resolution = 128, camera = view,
+                            points = point_style(size_px = 8), ...))
+  }
+  expected <- cloud_raster(do.call(plot_lidar, c(preview, list(point_px = 8))))
+
+  expect_lt(nrow(preview$data), nrow(cloud))
+  expect_identical(draw(view_thinning = TRUE), expected)
+  expect_identical(draw(), draw(view_thinning = FALSE))
+  expect_false(identical(draw(), expected))
+  expect_error(draw(view_thinning = "TRUE"), "`view_thinning` must be")
+})
+
+test_that("view thinning is independent per facet and keeps the full palette mapping", {
+  cloud <- data.frame(X = c(0, 0, 0, 2, 2), Y = 0, Z = c(3, 3, 3, 5, 5),
+                      tree = c("b", "a", "c", "b", "c"), group = c(1, 1, 2, 1, 2))
+  result <- plot_lidar(cloud, resolution = 128, edl_strength = 0,
+                       color_by = "tree", palette = c("red", "green", "blue"),
+                       facets = facet_by("group"), view_thinning = TRUE)
+  first <- grid::getGrob(result, "facet-panel-1")
+  second <- grid::getGrob(result, "facet-panel-2")
+
+  expect_setequal(raster_colors(cloud_raster(first)), c("#000000", "#00FF00"))
+  expect_setequal(raster_colors(cloud_raster(second)), c("#000000", "#0000FF"))
+})

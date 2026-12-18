@@ -62,6 +62,10 @@
 #' @param facets Optional \code{\link{facet_by}()} settings to split the
 #'   cloud into panels with a shared frame, camera, and colour scale.
 #'   Automatic limits are calculated from the full cloud before splitting.
+#' @param view_thinning \code{"auto"} (default) thins panels with more than
+#'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
+#'   thins. Each panel keeps the nearest point per screen-space cell, using
+#'   a finer grid for smaller points or higher panel resolutions.
 #'
 #' @return A \pkg{grid} grob containing the rendered point cloud and plot
 #'   frame, returned invisibly when \code{file} is supplied. At the console,
@@ -72,8 +76,12 @@
 #'   rasterized point layer along with the panel.
 #'
 #' @details
-#' The function does not normalize, clip, or subsample the cloud. The frame
-#' must enclose all supplied points. Explicit \code{plot_width} and
+#' The function does not normalize or clip the cloud. View thinning affects
+#' only rendering and is an approximation: points in the same cell may
+#' cover slightly different pixels. The frame and colour scale are derived
+#' from the full input, even when thinning. To inspect or reuse the selected
+#' rows with an explicit grid size, use \code{\link{thin_lidar_view}}.
+#' The frame must enclose all supplied points. Explicit \code{plot_width} and
 #' \code{zlim} values are used without padding. The horizontal axes show distances
 #' within the plot frame rather than absolute coordinates. For comparisons,
 #' supply the same \code{center}, \code{plot_width}, \code{zlim}, and
@@ -110,8 +118,9 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
                        resolution = 900L, color_by = "Z",
                        color_mode = c("auto", "continuous", "categorical"), color_range = NULL,
                        points = NULL, camera = NULL, axes = NULL, lighting = NULL,
-                       guide = NULL, facets = NULL) {
+                       guide = NULL, facets = NULL, view_thinning = "auto") {
   data <- cloud_data(data)
+  bounds <- cloud_coordinate_bounds(data)
   check_cloud_component(points, "point_style", "points")
   check_cloud_component(camera, "camera_view", "camera")
   check_cloud_component(axes, "axis_style", "axes")
@@ -133,36 +142,35 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
   check_cloud_number(point_options$point_px, "point_px", 1, 8, whole = TRUE)
   check_cloud_number(light_options$edl_strength, "edl_strength", 0, 500)
   check_cloud_number(resolution, "resolution", 128, 1200, whole = TRUE)
+  if (!identical(view_thinning, "auto") && !identical(view_thinning, TRUE) &&
+      !identical(view_thinning, FALSE)) {
+    stop('`view_thinning` must be "auto", TRUE, or FALSE.', call. = FALSE)
+  }
 
-  settings <- cloud_frame_settings(data, center, plot_width, zlim, axes)
+  settings <- cloud_frame_settings(data, center, plot_width, zlim, axes, bounds)
   groups <- cloud_panel_groups(data, facets)
   scale <- cloud_color_scale(data, point_options$color_by, mode, point_options$color_range,
-                             height_range, point_options$palette, zlim)
+                             height_range, point_options$palette, zlim, bounds$Z)
   legend <- if (!is.null(guide)) cloud_guide_grob(scale, guide)
-  camera <- list(view = cloud_view(camera_options$azimuth, camera_options$elevation))
-  frame <- if (camera_options$projection == "orthographic") {
-    plot_orthographic_frame(settings, camera, fit = TRUE)
-  } else {
-    cloud_perspective_frame(settings, camera, fit = TRUE, fov = camera_options$fov)
-  }
-  if (!is.finite(frame$distance) || frame$distance <= 0) {
-    stop("The requested plot frame cannot be represented at this scale.", call. = FALSE)
-  }
-  positions <- local_cloud_points(data, settings$center, settings$zlim)
+  geometry <- cloud_camera_frame(settings, camera_options)
+  frame <- geometry$frame
   radius <- frame$side * point_options$point_px / (2 * resolution)
-  layer <- function(positions, colors) {
-    render_cloud_layer(positions, colors, radius, camera, frame, resolution,
-                       light_options$edl_strength)
-  }
+  bins <- min(resolution, ceiling(2.5 * resolution / point_options$point_px))
   panes <- plot_panes_grob(settings, frame$project)
   axes <- plot_axes_grob(settings, frame$project)
-  panels <- if (is.null(groups)) {
-    list(cloud_panel_grob(layer(positions, scale$colors), panes, axes))
-  } else {
-    lapply(groups, function(rows) {
-      cloud_panel_grob(layer(positions[rows, , drop = FALSE], scale$colors[rows]), panes, axes)
-    })
+  panel <- function(rows) {
+    count <- if (is.null(rows)) nrow(data) else length(rows)
+    if (isTRUE(view_thinning) || (identical(view_thinning, "auto") && count > 500000L)) {
+      rows <- cloud_view_rows(data, settings, geometry, bins, rows)
+    }
+    positions <- local_cloud_points(data, settings$center, settings$zlim, rows)
+    values <- data[[scale$column]]
+    colors <- cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
+    layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame,
+                                resolution, light_options$edl_strength)
+    cloud_panel_grob(layer, panes, axes)
   }
+  panels <- lapply(if (is.null(groups)) list(NULL) else groups, panel)
   layout <- cloud_figure_layout(groups, facets, legend)
   figure <- cloud_figure_grob(panels, layout, legend)
   class(figure) <- c("lidRviz_plot", class(figure))
@@ -180,12 +188,13 @@ print.lidRviz_plot <- function(x, ...) {
   invisible(x)
 }
 
-cloud_frame_settings <- function(data, center, plot_width, zlim, axes) {
-  if (is.null(center)) center <- c(mean(range(data$X)), mean(range(data$Y)))
+cloud_frame_settings <- function(data, center, plot_width, zlim, axes,
+                                 bounds = cloud_coordinate_bounds(data)) {
+  if (is.null(center)) center <- c(mean(bounds$X), mean(bounds$Y))
   if (!finite_cloud_vector(center, 2L)) {
     stop("`center` must be a finite numeric pair (X, Y).", call. = FALSE)
   }
-  enclosing_width <- 2 * max(abs(data$X - center[1]), abs(data$Y - center[2]))
+  enclosing_width <- 2 * max(abs(bounds$X - center[1]), abs(bounds$Y - center[2]))
   margin <- 0.05
   if (is.null(plot_width)) {
     plot_width <- if (enclosing_width == 0) 1 else enclosing_width * (1 + 2 * margin)
@@ -197,7 +206,7 @@ cloud_frame_settings <- function(data, center, plot_width, zlim, axes) {
     stop("The cloud exceeds the square plot frame. Adjust `center` or `plot_width`.",
          call. = FALSE)
   }
-  z_extent <- range(data$Z)
+  z_extent <- bounds$Z
   if (is.null(zlim)) {
     z_span <- diff(z_extent)
     if (z_span == 0) z_span <- max(1, enclosing_width)
@@ -230,7 +239,11 @@ render_cloud_layer <- function(positions, colors, radius, camera, frame, resolut
 }
 
 finite_cloud_vector <- function(x, size) {
-  is.numeric(x) && !is.complex(x) && is.null(dim(x)) && length(x) == size && all(is.finite(x))
+  numeric_cloud_vector(x, size) && all(is.finite(x))
+}
+
+numeric_cloud_vector <- function(x, size) {
+  is.numeric(x) && !is.complex(x) && is.null(dim(x)) && length(x) == size
 }
 
 cloud_data <- function(cloud) {
@@ -243,7 +256,7 @@ cloud_data <- function(cloud) {
   }
   count <- nrow(cloud)
   if (count == 0L) stop("`data` contains no points.", call. = FALSE)
-  if (!all(vapply(xyz, function(name) finite_cloud_vector(cloud[[name]], count), logical(1)))) {
+  if (!all(vapply(xyz, function(name) numeric_cloud_vector(cloud[[name]], count), logical(1)))) {
     stop("X, Y, and Z must be finite numeric vectors.", call. = FALSE)
   }
   cloud

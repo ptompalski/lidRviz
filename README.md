@@ -28,7 +28,8 @@ Start with a height-normalized point cloud, for example a LAS object
 loaded with `lidR::readLAS()`. Install `lidR` if needed
 (`install.packages("lidR")`). Here, `pointcloud` is a 30 × 30 m clip,
 with `treeID` and `Intensity` attributes for the second and third
-examples.
+examples. By default, `plot_lidar()` fits the plot frame to the supplied
+points.
 
 Run `plot_lidar(pointcloud)` at the console to display the figure in the
 Plots pane. Assign it to a variable to build it without drawing, then
@@ -37,14 +38,13 @@ part of a larger figure.
 
 ``` r
 # Height above ground (default)
-height <- plot_lidar(pointcloud, plot_width = 30)
+height <- plot_lidar(pointcloud)
 
 # Tree ID
-trees <- plot_lidar(pointcloud, plot_width = 30,
-                    color_by = "treeID", color_mode = "categorical")
+trees <- plot_lidar(pointcloud, color_by = "treeID", color_mode = "categorical")
 
 # Intensity
-intensity <- plot_lidar(pointcloud, plot_width = 30, color_by = "Intensity",
+intensity <- plot_lidar(pointcloud, color_by = "Intensity",
                         palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
 ```
 
@@ -91,13 +91,36 @@ alt="Rotated orthographic, mild perspective, and wide-angle perspective views of
 and wide-angle perspective views of the same cloud</figcaption>
 </figure>
 
+### Cross-sections
+
+By setting the camera at a low elevation angle, you can create a
+near-side-on view of a forest transect.
+
+``` r
+plot_lidar(
+  transect, 
+  color_by = "treeID", color_mode = "categorical",
+  point_px = 2,
+  camera = camera_view(projection = "orthographic", azimuth = 178, elevation = 5),
+  axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
+)
+```
+
+<figure>
+<img src="docs/plot-cloud-transect.png"
+alt="Two near-side-on views of the same 80 by 5 m forest transect, coloured by tree ID on the left and return number on the right" />
+<figcaption aria-hidden="true">Two near-side-on views of the same 80 by
+5 m forest transect, coloured by tree ID on the left and return number
+on the right</figcaption>
+</figure>
+
 ## The plan
 
 At some point, I’d like `lidRviz` to support:
 
 - isometric-style views of point clouds (in progress)
 - visualizations of point cloud metrics
-- transects
+- dedicated transect profiles
 - animations (am I crazy?)
 
 The idea is to make figure elements customizable, with opinionated

@@ -3,3 +3,8 @@
 .Rproj.user/
 /data/
 /output/
+/AI_logs/
+/scripts/
+/src/*.o
+/src/*.so
+/src/*.dll
