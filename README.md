@@ -7,12 +7,8 @@
 of lidar point clouds. It’s designed to work with `lidR`. If you’re
 tired of taking screenshots in a LiDAR viewer, this package might help.
 
-<figure>
-<img src="docs/plot-cloud-examples.png"
-alt="The same point cloud coloured by height above ground, tree ID, and greyscale intensity" />
-<figcaption aria-hidden="true">The same point cloud coloured by height
-above ground, tree ID, and greyscale intensity</figcaption>
-</figure>
+![The same point cloud coloured by height above ground, tree ID, and
+greyscale intensity](docs/plot-cloud-examples.png)
 
 ## Installation
 
@@ -54,12 +50,8 @@ From left to right: default axes with Viridis and 5 px points; axes
 without numbers with Magma and 3 px points; and no axes, grid, or panes
 with Cividis and 7 px points.
 
-<figure>
-<img src="docs/plot-cloud-height-styles.png"
-alt="Height above ground with three point sizes, palettes, and axis styles" />
-<figcaption aria-hidden="true">Height above ground with three point
-sizes, palettes, and axis styles</figcaption>
-</figure>
+![Height above ground with three point sizes, palettes, and axis
+styles](docs/plot-cloud-height-styles.png)
 
 ### Camera views
 
@@ -70,12 +62,8 @@ camera’s orientation but widens the field of view to 55 degrees with
 `camera_view(fov = 55)`. This brings the camera closer, making nearby
 parts of the cloud appear larger relative to distant parts.
 
-<figure>
-<img src="docs/plot-cloud-camera-views.png"
-alt="Rotated orthographic, mild perspective, and wide-angle perspective views of the same cloud" />
-<figcaption aria-hidden="true">Rotated orthographic, mild perspective,
-and wide-angle perspective views of the same cloud</figcaption>
-</figure>
+![Rotated orthographic, mild perspective, and wide-angle perspective
+views of the same cloud](docs/plot-cloud-camera-views.png)
 
 ### Different point cloud types
 
@@ -86,12 +74,8 @@ scan at both plot and individual-tree scales.
 The first example shows the full `Megaplot.laz` airborne laser scan
 bundled with `lidR`, coloured by height above ground.
 
-<figure>
-<img src="docs/plot-cloud-als-megaplot.png"
-alt="Full Megaplot airborne laser scan coloured by height above ground" />
-<figcaption aria-hidden="true">Full Megaplot airborne laser scan
-coloured by height above ground</figcaption>
-</figure>
+![Full Megaplot airborne laser scan coloured by height above
+ground](docs/plot-cloud-als-megaplot.png)
 
 ``` r
 megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
@@ -103,13 +87,8 @@ dataset 1389](https://3dtrees.earth/datasets/1389) ([CC BY-NC
 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The left panel
 shows the full scan, the right panel a single tree from that scan.
 
-<figure>
-<img src="docs/plot-cloud-tls-1389.png"
-alt="Full terrestrial scan coloured by predicted tree ID (left) and isolated tree 96 coloured by the red channel (right)" />
-<figcaption aria-hidden="true">Full terrestrial scan coloured by
-predicted tree ID (left) and isolated tree 96 coloured by the red
-channel (right)</figcaption>
-</figure>
+![Terrestrial scan coloured by predicted tree ID, excluding ID 0 (left),
+and tree 96 coloured by height (right)](docs/plot-cloud-tls-1389.png)
 
 ``` r
 tls <- lidR::readLAS("3dtrees_1389_6523_point-cloud-with-predictions.laz")
@@ -141,10 +120,6 @@ plot_lidar(
 )
 ```
 
-<figure>
-<img src="docs/plot-cloud-transect.png"
-alt="Two near-side-on views of the same 80 by 5 m forest transect, coloured by tree ID on the left and return number on the right" />
-<figcaption aria-hidden="true">Two near-side-on views of the same 80 by
-5 m forest transect, coloured by tree ID on the left and return number
-on the right</figcaption>
-</figure>
+![Two near-side-on views of the same 80 by 5 m forest transect, coloured
+by tree ID on the left and return number on the
+right](docs/plot-cloud-transect.png)

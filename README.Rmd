@@ -2,6 +2,7 @@
 output:
   github_document:
     html_preview: false
+    md_extensions: "-implicit_figures"
 ---
 
 <!-- README.md is generated from README.Rmd. Edit and render README.Rmd to update the text. -->
@@ -66,7 +67,7 @@ plot_lidar(megaplot, point_px = 3, resolution = 800, color_range = c(0, 30))
 
 The second example uses a terrestrial laser scan (TLS) from [3Dtrees dataset 1389](https://3dtrees.earth/datasets/1389) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The left panel shows the full scan, the right panel a single tree from that scan.
 
-![Full terrestrial scan coloured by predicted tree ID (left) and isolated tree 96 coloured by the red channel (right)](docs/plot-cloud-tls-1389.png)
+![Terrestrial scan coloured by predicted tree ID, excluding ID 0 (left), and tree 96 coloured by height (right)](docs/plot-cloud-tls-1389.png)
 
 ```{r cloud-type-tls, eval=FALSE}
 tls <- lidR::readLAS("3dtrees_1389_6523_point-cloud-with-predictions.laz")
