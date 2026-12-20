@@ -123,3 +123,22 @@ plot_lidar(
 ![Two near-side-on views of the same 80 by 5 m forest transect, coloured
 by tree ID on the left and return number on the
 right](docs/plot-cloud-transect.png)
+
+## View thinning for faster plotting
+
+Point clouds, especially dense or large datasets, can be slow to plot.
+To speed up plotting, `plot_lidar()` can thin the view to reduce the
+number of points rendered.
+
+View thinning divides the camera view into small cells and keeps only
+the nearest point in each occupied cell. This makes even very dense
+scans practical to plot. By default, `plot_lidar()` thins panels with
+more than 500,000 points.
+
+![](docs/view-thinning-schematic.png)
+
+For example, loading the 96-million-point TLS scan took ~16 seconds, and
+rendering it with thinning took ~29 seconds at the default resolution
+with 2 px points. Without thinning, a 2-million-point subset took ~158
+seconds. At that rate, rendering the full scan without thinning would
+take about two hours.
