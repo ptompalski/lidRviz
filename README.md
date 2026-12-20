@@ -65,6 +65,26 @@ parts of the cloud appear larger relative to distant parts.
 ![Rotated orthographic, mild perspective, and wide-angle perspective
 views of the same cloud](docs/plot-cloud-camera-views.png)
 
+### Eye-Dome Lighting (EDL)
+
+Eye-Dome Lighting (EDL) darkens point pixels where nearby points are
+closer to the camera. This makes depth boundaries, such as the edges of
+overlapping tree crowns, easier to see without shading the axes or
+background.
+
+The same height-coloured cloud is shown with EDL off on the left and at
+the default strength on the right. The camera, point size, and colour
+scale are the same in both panels.
+
+![The same forest point cloud without EDL on the left and with default
+EDL on the right, where overlapping crowns are more
+distinct](docs/plot-cloud-edl.png)
+
+``` r
+without_edl <- plot_lidar(pointcloud, plot_width = 30, resolution = 600, edl_strength = 0)
+with_edl <- plot_lidar(pointcloud, plot_width = 30, resolution = 600, edl_strength = 18)
+```
+
 ### Different point cloud types
 
 Plot any point cloud data, including ALS, TLS, MLS, and UAV point

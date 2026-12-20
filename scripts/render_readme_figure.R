@@ -39,6 +39,15 @@ save_comparison <- function(panels, file) {
 height <- plot_panel()
 save_comparison(
   list(
+    "EDL off" = plot_panel(edl_strength = 0),
+    "EDL on (default)" = height
+  ),
+  "docs/plot-cloud-edl.png"
+)
+message("Saved docs/plot-cloud-edl.png")
+
+save_comparison(
+  list(
     "Height above ground" = height,
     "Tree ID" = plot_panel(color_by = "treeID", color_mode = "categorical"),
     "Intensity" = plot_panel(color_by = "Intensity",
