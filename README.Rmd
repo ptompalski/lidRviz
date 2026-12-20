@@ -61,7 +61,7 @@ Eye-Dome Lighting (EDL) darkens point pixels where nearby points are closer to t
 
 ```{r eye-dome-lighting, eval=FALSE}
 without_edl <- plot_lidar(pointcloud, edl_strength = 0)
-with_edl <- plot_lidar(pointcloud, waedl_strength = 18)
+with_edl <- plot_lidar(pointcloud, edl_strength = 18)
 ```
 
 ### Different point cloud types

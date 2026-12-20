@@ -72,17 +72,11 @@ closer to the camera. This makes depth boundaries, such as the edges of
 overlapping tree crowns, easier to see without shading the axes or
 background.
 
-The same height-coloured cloud is shown with EDL off on the left and at
-the default strength on the right. The camera, point size, and colour
-scale are the same in both panels.
-
-![The same forest point cloud without EDL on the left and with default
-EDL on the right, where overlapping crowns are more
-distinct](docs/plot-cloud-edl.png)
+![](docs/plot-cloud-edl.png)
 
 ``` r
-without_edl <- plot_lidar(pointcloud, plot_width = 30, resolution = 600, edl_strength = 0)
-with_edl <- plot_lidar(pointcloud, plot_width = 30, resolution = 600, edl_strength = 18)
+without_edl <- plot_lidar(pointcloud, edl_strength = 0)
+with_edl <- plot_lidar(pointcloud, edl_strength = 18)
 ```
 
 ### Different point cloud types
