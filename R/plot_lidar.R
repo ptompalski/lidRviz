@@ -13,7 +13,9 @@
 #'   used to colour points without changing their positions.
 #' @param file An optional PNG path in an existing directory. An existing
 #'   file at that path is overwritten. When supplied, the figure is saved
-#'   at its native size and is not automatically displayed.
+#'   at its native size and is not automatically displayed. Each panel fits
+#'   the projected frame and axis labels with a small margin, so the PNG
+#'   can be landscape or portrait. Facet panels share the same dimensions.
 #' @param center The centre of the square plot frame, as an \code{X, Y}
 #'   pair in the input coordinate system. Defaults to the midpoint of the
 #'   input's XY bounds.
@@ -38,9 +40,10 @@
 #' @param point_px Point diameter in pixels at native export size (an integer
 #'   from 1 to 8).
 #' @param edl_strength Eye-Dome Lighting strength, from 0 (off) to 500.
-#' @param resolution Side length of each square plot panel in pixels (an
-#'   integer from 128 to 1200). Facet labels and the guide take additional
-#'   space in the PNG.
+#' @param resolution Reference side length in pixels for rendering each
+#'   panel (an integer from 128 to 1200). Auto-fitting sets the final panel
+#'   dimensions without changing the point diameter. Facet labels and the
+#'   guide take additional space in the PNG.
 #' @param color_by The name of the column used to colour points. Defaults to
 #'   \code{"Z"} (height above ground).
 #' @param color_mode One of \code{"auto"}, \code{"continuous"}, or
@@ -158,6 +161,8 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
   bins <- min(resolution, ceiling(2.5 * resolution / point_options$point_px))
   panes <- plot_panes_grob(settings, frame$project)
   axes <- plot_axes_grob(settings, frame$project)
+  dpi <- 120 * resolution / 900
+  fit <- cloud_panel_fit(frame$project(plot_box_corners(settings)), axes, resolution, dpi)
   panel <- function(rows) {
     count <- if (is.null(rows)) nrow(data) else length(rows)
     if (isTRUE(view_thinning) || (identical(view_thinning, "auto") && count > 500000L)) {
@@ -168,14 +173,14 @@ plot_lidar <- function(data, file = NULL, center = NULL, plot_width = NULL, zlim
     colors <- cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
     layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame,
                                 resolution, light_options$edl_strength)
-    cloud_panel_grob(layer, panes, axes)
+    cloud_panel_grob(layer, panes, axes, fit)
   }
   panels <- lapply(if (is.null(groups)) list(NULL) else groups, panel)
   layout <- cloud_figure_layout(groups, facets, legend)
   figure <- cloud_figure_grob(panels, layout, legend)
   class(figure) <- c("lidRviz_plot", class(figure))
   if (!is.null(file)) {
-    save_cloud_png(figure, file, resolution, layout)
+    save_cloud_png(panels, file, layout, legend, dpi)
     return(invisible(figure))
   }
   figure
@@ -286,16 +291,4 @@ cloud_ticks <- function(limits) {
   ticks <- ticks[ticks >= limits[1] & ticks <= limits[2]]
   if (length(ticks) < 2L) ticks <- sort(unique(c(limits, ticks)))
   ticks
-}
-
-cloud_panel_grob <- function(layer, panes, axes) {
-  grid::gTree(
-    name = "cloud-panel",
-    vp = grid::viewport(width = grid::unit(1, "snpc"), height = grid::unit(1, "snpc")),
-    children = grid::gList(
-      panes,
-      grid::rasterGrob(layer, width = 1, height = 1, interpolate = FALSE, name = "point-cloud"),
-      axes
-    )
-  )
 }

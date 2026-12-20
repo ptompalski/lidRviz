@@ -75,7 +75,7 @@ test_that("a bare plot call draws on a new page but assignment does not", {
   expect_null(grid::grid.get("previous-plot"))
 })
 
-test_that("PNG export is square, silent, and preserves the caller's graphics devices", {
+test_that("PNG export auto-fits silently and preserves the caller's graphics devices", {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   devices <- grDevices::dev.list()
@@ -84,9 +84,64 @@ test_that("PNG export is square, silent, and preserves the caller's graphics dev
   expect_false(result$visible)
   expect_identical(grDevices::dev.list(), devices)
   img <- png::readPNG(file)
-  expect_equal(dim(img)[1:2], c(128, 128))
+  expect_lt(nrow(img), 128)
+  expect_lt(ncol(img), 128)
   expect_equal(img[1, 1, 1:3], rep(1, 3))
   expect_true(any(img[, , 1] < 0.5))
+})
+
+test_that("PNG panels fit wide and tall frames without changing point diameter", {
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  draw <- function(zlim) {
+    plot_lidar(
+      data.frame(X = 0, Y = 0, Z = 0), file = file, plot_width = 5, zlim = zlim,
+      resolution = 128, point_px = 7, edl_strength = 0,
+      camera = camera_view(elevation = 10, projection = "orthographic"),
+      axes = axis_style(show_axes = FALSE, show_panes = FALSE, show_grid = FALSE)
+    )
+    png::readPNG(file)
+  }
+  wide <- draw(c(-0.1, 0.1))
+  tall <- draw(c(-25, 25))
+  expect_gt(ncol(wide), 2 * nrow(wide))
+  expect_gt(nrow(tall), 2 * ncol(tall))
+  point_size <- function(img) {
+    pixels <- which(img[, , 1] < 0.9, arr.ind = TRUE)
+    apply(pixels, 2, function(x) diff(range(x)) + 1)
+  }
+  expect_equal(unname(point_size(wide)), c(7, 7))
+  expect_equal(point_size(tall), point_size(wide))
+})
+
+test_that("auto-fit leaves room for large axis titles in exports and on other devices", {
+  files <- tempfile(c("plain-", "titled-", "composed-"), fileext = ".png")
+  on.exit(unlink(files))
+  draw <- function(file, axes) {
+    plot_lidar(
+      data.frame(X = 0, Y = 0, Z = 0), file = file, plot_width = 5, zlim = c(-0.1, 0.1),
+      resolution = 256, camera = camera_view(elevation = 10, projection = "orthographic"),
+      axes = axes
+    )
+  }
+  draw(files[1], axis_style(text_size = 60))
+  titled <- draw(files[2], axis_style(text_size = 60, x_label = "A long horizontal title",
+                                      z_label = "A long rotated title with descenders"))
+  plain_img <- png::readPNG(files[1])
+  titled_img <- png::readPNG(files[2])
+  expect_gt(nrow(titled_img), nrow(plain_img))
+  expect_gt(ncol(titled_img), ncol(plain_img))
+  check_margin <- function(img) {
+    ink <- which(img[, , 1] < 0.99, arr.ind = TRUE)
+    expect_gt(nrow(ink), 0)
+    expect_true(all(ink[, 1] > 1 & ink[, 1] < nrow(img)))
+    expect_true(all(ink[, 2] > 1 & ink[, 2] < ncol(img)))
+  }
+  check_margin(titled_img)
+
+  ragg::agg_png(files[3], width = 300, height = 180, res = 120, background = "white")
+  tryCatch(grid::grid.draw(titled), finally = grDevices::dev.off())
+  check_margin(png::readPNG(files[3]))
 })
 
 test_that("numeric axis ticks are the only text in the plot", {
@@ -313,11 +368,11 @@ test_that("facets share the full frame and continuous scale and export one guide
   cloud <- transform(small_cloud(), value = c(0, 10, 20),
                      year = factor(c("A", "B", "A"), levels = c("B", "A", "C")))
   colors <- c("#FF0000", "#00FF00", "#0000FF")
-  file <- tempfile(fileext = ".png")
-  on.exit(unlink(file))
+  files <- tempfile(c("facets-", "single-"), fileext = ".png")
+  on.exit(unlink(files))
   devices <- grDevices::dev.list()
   facet <- plot_lidar(
-    cloud, file = file, resolution = 128, edl_strength = 0,
+    cloud, file = files[1], resolution = 128, edl_strength = 0,
     points = point_style(color_by = "value", palette = colors),
     facets = facet_by("year", ncol = 2), guide = color_guide(breaks = c(-5, 0, 10, 20))
   )
@@ -339,10 +394,12 @@ test_that("facets share the full frame and continuous scale and export one guide
   key <- grid::getGrob(force_cloud_grob(facet), "color-breaks")
   expect_identical(as.numeric(key$label), c(0, 10, 20))
 
-  image <- png::readPNG(file)
-  expect_gt(dim(image)[1], 128)
-  expect_gt(dim(image)[2], 256)
-  guide_pixels <- image[, 258:dim(image)[2], 1:3]
+  plot_lidar(cloud, file = files[2], resolution = 128)
+  single <- png::readPNG(files[2])
+  image <- png::readPNG(files[1])
+  expect_gt(nrow(image), nrow(single))
+  expect_gt(ncol(image), 2 * ncol(single))
+  guide_pixels <- image[, (2 * ncol(single) + 1):ncol(image), 1:3]
   expect_true(any(guide_pixels[, , 2] > 0.9 & guide_pixels[, , 1] < 0.1))
 })
 

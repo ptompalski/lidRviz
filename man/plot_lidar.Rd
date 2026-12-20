@@ -37,7 +37,9 @@ used to colour points without changing their positions.}
 
 \item{file}{An optional PNG path in an existing directory. An existing
 file at that path is overwritten. When supplied, the figure is saved
-at its native size and is not automatically displayed.}
+at its native size and is not automatically displayed. Each panel fits
+the projected frame and axis labels with a small margin, so the PNG
+can be landscape or portrait. Facet panels share the same dimensions.}
 
 \item{center}{The centre of the square plot frame, as an \code{X, Y}
 pair in the input coordinate system. Defaults to the midpoint of the
@@ -72,9 +74,10 @@ from 1 to 8).}
 
 \item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.}
 
-\item{resolution}{Side length of each square plot panel in pixels (an
-integer from 128 to 1200). Facet labels and the guide take additional
-space in the PNG.}
+\item{resolution}{Reference side length in pixels for rendering each
+panel (an integer from 128 to 1200). Auto-fitting sets the final panel
+dimensions without changing the point diameter. Facet labels and the
+guide take additional space in the PNG.}
 
 \item{color_by}{The name of the column used to colour points. Defaults to
 \code{"Z"} (height above ground).}

@@ -91,6 +91,50 @@ alt="Rotated orthographic, mild perspective, and wide-angle perspective views of
 and wide-angle perspective views of the same cloud</figcaption>
 </figure>
 
+### Different point cloud types
+
+Plot any point cloud data, including ALS, TLS, MLS, and UAV point
+clouds. The examples below show height above ground for scans with
+different spatial extents.
+
+The first example shows the full `Megaplot.laz` airborne laser scan
+bundled with `lidR`.
+
+<figure>
+<img src="docs/plot-cloud-als-megaplot.png"
+alt="Full Megaplot airborne laser scan coloured by height above ground" />
+<figcaption aria-hidden="true">Full Megaplot airborne laser scan
+coloured by height above ground</figcaption>
+</figure>
+
+``` r
+megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
+plot_lidar(megaplot, point_px = 3, resolution = 800, color_range = c(0, 30))
+```
+
+The second example shows a dense, ground-based mobile laser scan (Woods,
+Penner, and Vandendaele (2026), [3Dtrees dataset
+3229](https://3dtrees.earth/datasets/3229), [CC BY
+4.0](https://creativecommons.org/licenses/by/4.0/).) The example starts
+with height-normalized point data in `prf036` and shows only returns
+from 0 to 25 m above ground.
+
+<figure>
+<img src="docs/plot-cloud-mls-prf036.png"
+alt="View-thinned Petawawa PRF036 mobile laser scan coloured by height above ground" />
+<figcaption aria-hidden="true">View-thinned Petawawa PRF036 mobile laser
+scan coloured by height above ground</figcaption>
+</figure>
+
+``` r
+prf036_0_25 <- subset(prf036, Z >= 0 & Z <= 25)
+plot_lidar(
+  prf036_0_25, view_thinning = TRUE, resolution = 800,
+  point_px = 2, palette = viridisLite::magma(256), zlim = c(0, 25),
+  axes = axis_style(z_breaks = seq(0, 25, 5))
+)
+```
+
 ### Cross-sections
 
 By setting the camera at a low elevation angle, you can create a

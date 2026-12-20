@@ -92,7 +92,8 @@ plot_axes_grob <- function(settings, project, show_titles = FALSE, height_title_
         if (rotation == 90) {
           label$x <- grid::unit.pmax(
             label$x,
-            grid::grobX(tick_labels, "east") + grid::unit(2, "points") + grid::grobWidth(label) / 2
+            grid::grobX(tick_labels, "east") + grid::unit(2 / (text_size + 2), "char") +
+              grid::grobWidth(label) / 2
           )
         } else {
           # Measure the largest tick label without its position along the axis.

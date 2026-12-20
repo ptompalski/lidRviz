@@ -42,6 +42,81 @@ cloud_panel_groups <- function(data, facets) {
   groups
 }
 
+cloud_panel_fit <- function(corners, axes, resolution, dpi) {
+  ragg::agg_capture(width = 1, height = 1, res = dpi)
+  on.exit(grDevices::dev.off())
+  side <- resolution / dpi
+  grid::pushViewport(grid::viewport(width = grid::unit(side, "inches"),
+                                  height = grid::unit(side, "inches")))
+  bounds <- cbind(
+    range(c(corners[, 1L], cloud_axis_coords(axes, "x"))),
+    range(c(corners[, 2L], cloud_axis_coords(axes, "y")))
+  ) * resolution
+  margin <- max(6, ceiling(0.025 * resolution))
+  bounds <- rbind(floor(bounds[1L, ]) - margin, ceiling(bounds[2L, ]) + margin)
+  size <- bounds[2L, ] - bounds[1L, ]
+  list(size = size, span = size / resolution, center = colMeans(bounds) / resolution,
+       side = side)
+}
+
+cloud_axis_coords <- function(grob, coord) {
+  if (inherits(grob, "gTree")) {
+    return(unlist(lapply(grob$children, cloud_axis_coords, coord = coord), use.names = FALSE))
+  }
+  if (inherits(grob, "text") && any(nzchar(grob$label))) {
+    edges <- if (coord == "x") {
+      grid::unit.c(grid::grobX(grob, "west"), grid::grobX(grob, "east"))
+    } else {
+      grid::unit.c(grid::grobY(grob, "south"), grid::grobY(grob, "north"))
+    }
+    convert <- if (coord == "x") grid::convertX else grid::convertY
+    bounds <- convert(edges, "npc", valueOnly = TRUE)
+    rotated <- grob$rot == 90
+    if (length(grob$label) == 1L && (coord == "x") == rotated) {
+      # Grid's text box can omit the ink above the cap height or below the baseline.
+      ascent <- convert(grid::grobAscent(grob), "npc", valueOnly = TRUE)
+      descent <- convert(grid::grobDescent(grob), "npc", valueOnly = TRUE)
+      extra <- c(-descent, max(0, ascent - diff(bounds)))
+      bounds <- bounds + if (rotated) -rev(extra) else extra
+    }
+    return(bounds)
+  }
+  if (inherits(grob, "segments")) {
+    return(c(as.numeric(grob[[paste0(coord, "0")]]), as.numeric(grob[[paste0(coord, "1")]])))
+  }
+  numeric()
+}
+
+cloud_panel_grob <- function(layer, panes, axes, fit) {
+  grid::gTree(
+    name = "cloud-panel", cl = "lidRviz_panel", fit = fit, native = FALSE,
+    children = grid::gList(
+      panes,
+      grid::rasterGrob(layer, width = 1, height = 1, interpolate = FALSE, name = "point-cloud"),
+      axes
+    )
+  )
+}
+
+#' @exportS3Method grid::makeContext
+makeContext.lidRviz_panel <- function(x) {
+  fit <- x$fit
+  side <- fit$side
+  if (!x$native) {
+    available <- c(grid::convertWidth(grid::unit(1, "npc"), "inches", valueOnly = TRUE),
+                   grid::convertHeight(grid::unit(1, "npc"), "inches", valueOnly = TRUE))
+    side <- min(available / fit$span)
+  }
+  scale <- side / fit$side
+  side <- grid::unit(side, "inches")
+  x$vp <- grid::viewport(
+    x = grid::unit(0.5, "npc") + (0.5 - fit$center[1L]) * side,
+    y = grid::unit(0.5, "npc") + (0.5 - fit$center[2L]) * side,
+    width = side, height = side, gp = grid::gpar(cex = scale, lex = scale)
+  )
+  x
+}
+
 cloud_figure_layout <- function(groups, facets, legend) {
   n <- length(groups)
   columns <- if (n == 0L) 1L else if (is.null(facets$ncol)) ceiling(sqrt(n)) else min(n, facets$ncol)
@@ -106,12 +181,18 @@ cloud_png_path <- function(file) {
   file
 }
 
-cloud_png_size <- function(layout, resolution, dpi) {
-  size <- c(layout$columns, layout$rows) * resolution
+cloud_png_size <- function(layout, panel_size, dpi) {
+  size <- c(layout$columns, layout$rows) * panel_size
   if (is.null(layout$labels) && is.null(layout$guide_width)) return(size)
   ragg::agg_capture(width = 1, height = 1, res = dpi)
   on.exit(grDevices::dev.off())
   strip <- grid::convertHeight(layout$strip_height, "inches", valueOnly = TRUE) * dpi
+  if (!is.null(layout$labels)) {
+    labels <- grid::textGrob(layout$labels, gp = grid::gpar(fontface = "bold"))
+    label_width <- grid::grobWidth(labels) + grid::unit(12, "points")
+    label_px <- ceiling(grid::convertWidth(label_width, "inches", valueOnly = TRUE) * dpi)
+    size[1L] <- max(panel_size[1L], label_px) * layout$columns
+  }
   size[2] <- size[2] + ceiling(strip * layout$rows)
   if (!is.null(layout$guide_width)) {
     size[1] <- size[1] + ceiling(grid::convertWidth(layout$guide_width, "inches", valueOnly = TRUE) * dpi)
@@ -120,11 +201,13 @@ cloud_png_size <- function(layout, resolution, dpi) {
   size
 }
 
-save_cloud_png <- function(figure, file, resolution, layout) {
-  dpi <- 120 * resolution / 900
-  size <- cloud_png_size(layout, resolution, dpi)
+save_cloud_png <- function(panels, file, layout, legend, dpi) {
+  size <- cloud_png_size(layout, panels[[1L]]$fit$size, dpi)
   ragg::agg_png(file, width = size[1], height = size[2], res = dpi, background = "white")
   on.exit(grDevices::dev.off())
-  grid::grid.newpage()
-  grid::grid.draw(figure)
+  panels <- lapply(panels, function(panel) {
+    panel$native <- TRUE
+    panel
+  })
+  grid::grid.draw(cloud_figure_grob(panels, layout, legend))
 }
