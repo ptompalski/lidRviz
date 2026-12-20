@@ -29,12 +29,11 @@ loaded with `lidR::readLAS()`. Install `lidR` if needed
 (`install.packages("lidR")`). By default, `plot_lidar()` fits the plot
 frame to the supplied points.
 
-Here, `pointcloud` is a 30 × 30 m airborne laser scanning (ALS) clip of
-a broadleaf stand along the Prophet River in northern British Columbia,
-Canada ([Bater et al. (2026), Figure
-6](https://essd.copernicus.org/articles/18/2075/2026/essd-18-2075-2026.html#F6)).
-The scan supplies `Intensity`; `treeID` was estimated with
-`lidR::segment_trees()` using `lidR::li2012()`.
+Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan by McGlade
+et al., from [3Dtrees dataset 3710](https://3dtrees.earth/datasets/3710)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The
+examples colour points by height, tree ID (`treeID`), or return
+intensity (`Intensity`).
 
 ``` r
 # Height above ground (default)
@@ -81,11 +80,11 @@ and wide-angle perspective views of the same cloud</figcaption>
 ### Different point cloud types
 
 Plot any point cloud data, including ALS, TLS, MLS, and UAV point
-clouds. The examples below show height above ground for scans with
-different spatial extents.
+clouds. The examples below show a full airborne scan and a terrestrial
+scan at both plot and individual-tree scales.
 
 The first example shows the full `Megaplot.laz` airborne laser scan
-bundled with `lidR`.
+bundled with `lidR`, coloured by height above ground.
 
 <figure>
 <img src="docs/plot-cloud-als-megaplot.png"
@@ -99,36 +98,38 @@ megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR
 plot_lidar(megaplot, point_px = 3, resolution = 800, color_range = c(0, 30))
 ```
 
-The second example shows a dense, ground-based mobile laser scan (Woods,
-Penner, and Vandendaele (2026), [3Dtrees dataset
-3229](https://3dtrees.earth/datasets/3229), [CC BY
-4.0](https://creativecommons.org/licenses/by/4.0/).) The example starts
-with height-normalized point data in `prf036` and shows only returns
-from 0 to 25 m above ground.
+The second example uses a terrestrial laser scan (TLS) from [3Dtrees
+dataset 1389](https://3dtrees.earth/datasets/1389) ([CC BY-NC
+4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The left panel
+shows the full scan, the right panel a single tree from that scan.
 
 <figure>
-<img src="docs/plot-cloud-mls-prf036.png"
-alt="View-thinned Petawawa PRF036 mobile laser scan coloured by height above ground" />
-<figcaption aria-hidden="true">View-thinned Petawawa PRF036 mobile laser
-scan coloured by height above ground</figcaption>
+<img src="docs/plot-cloud-tls-1389.png"
+alt="Full terrestrial scan coloured by predicted tree ID (left) and isolated tree 96 coloured by the red channel (right)" />
+<figcaption aria-hidden="true">Full terrestrial scan coloured by
+predicted tree ID (left) and isolated tree 96 coloured by the red
+channel (right)</figcaption>
 </figure>
 
 ``` r
-prf036_0_25 <- subset(prf036, Z >= 0 & Z <= 25)
+tls <- lidR::readLAS("3dtrees_1389_6523_point-cloud-with-predictions.laz")
+ids <- tls$PredInstance
+tree_palette <- rep(grDevices::hcl.colors(5, "Dark 3"),
+                    length.out = length(unique(ids[is.finite(ids)])))
 plot_lidar(
-  prf036_0_25, view_thinning = TRUE, resolution = 800,
-  point_px = 2, palette = viridisLite::magma(256), zlim = c(0, 25),
-  axes = axis_style(z_breaks = seq(0, 25, 5))
+  tls, color_by = "PredInstance", color_mode = "categorical",
+  palette = tree_palette, point_px = 2, view_thinning = TRUE
 )
+singletree <- lidR::filter_poi(tls, PredInstance == 96)
+tree_view <- plot_lidar(singletree, point_px = 2)
 ```
 
 ### Cross-sections
 
 By setting the camera at a low elevation angle, you can create a
-near-side-on view of a forest transect. This 80 × 5 m transect uses a
-separate UAV laser scan by McGlade et al., from [3Dtrees dataset
-3710](https://3dtrees.earth/datasets/3710) ([CC BY
-4.0](https://creativecommons.org/licenses/by/4.0/)).
+near-side-on view of a forest transect. This 80 × 5 m transect also uses
+UAV laser scan data from [3Dtrees dataset
+3710](https://3dtrees.earth/datasets/3710).
 
 ``` r
 plot_lidar(
