@@ -3,9 +3,13 @@
 
 # lidRviz
 
-`lidRviz` is an R package for creating high-quality, consistent figures
-of lidar point clouds. It’s designed to work with `lidR`. If you’re
-tired of taking screenshots in a lidar viewer, this package might help.
+`lidRviz` makes reproducible, publication-ready figures of lidar point
+clouds with `lidR`.
+
+I built it because I got tired of taking screenshots in CloudCompare or
+fighting the limitations of `ggplot2` and `rgl`, only to have Reviewer 2
+ask for a different colour scale. It’s a work in progress, far from
+perfect, and I’m sure there are bugs.
 
 ![](docs/plot-cloud-examples.png)
 
