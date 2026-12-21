@@ -26,7 +26,7 @@ test_that("view thinning matches the nearest projected centres for both cameras"
 test_that("thinned plot arguments preserve the original frame and default height colours", {
   cloud <- data.frame(X = c(-5, 5, 5), Y = c(3, 3, 3), Z = c(0, 20, 20),
                       id = c("back", "front", "later tie"))
-  preview <- thin_lidar_view(cloud, resolution = 128, bins = 1)
+  preview <- thin_lidar_view(cloud, panel_px = 128, bins = 1)
 
   expect_identical(preview$data, cloud[2, ])
   expect_s3_class(preview$frame, "plot_frame")
@@ -34,10 +34,10 @@ test_that("thinned plot arguments preserve the original frame and default height
   expect_equal(preview$frame$plot_width, 11)
   expect_equal(preview$frame$zlim, c(-1, 21))
   shifted <- thin_lidar_view(cloud, frame = plot_frame(center = c(1, 3)),
-                             resolution = 128, bins = 1)
+                             panel_px = 128, bins = 1)
   expect_equal(shifted$frame$center, c(1, 3))
   expect_equal(shifted$frame$plot_width, 13.2)
-  full <- plot_lidar(cloud[c(1, 2), ], render = render_options(resolution = 128),
+  full <- plot_lidar(cloud[c(1, 2), ], render = render_options(panel_px = 128),
                      points = point_style(guide = color_guide()))
   preview$points <- point_style(color_range = preview$points$color_range,
                                 guide = color_guide())

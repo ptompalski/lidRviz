@@ -129,9 +129,14 @@ cloud_figure_layout <- function(groups, facets, legend) {
   )
 }
 
-cloud_figure_grob <- function(panels, layout, legend) {
+cloud_figure_grob <- function(panels, layout, legend, bg = "white") {
   panel <- if (is.null(layout$labels)) panels[[1L]] else cloud_facet_grob(panels, layout)
-  background <- grid::rectGrob(gp = grid::gpar(fill = "white", col = NA))
+  transparent <- is.na(bg) || grDevices::col2rgb(bg, alpha = TRUE)[4L, 1L] == 0L
+  background <- if (transparent) {
+    grid::nullGrob(name = "cloud-background")
+  } else {
+    grid::rectGrob(gp = grid::gpar(fill = bg, col = NA), name = "cloud-background")
+  }
   if (is.null(legend)) {
     return(grid::gTree(name = "lidRviz-cloud", children = grid::gList(background, panel)))
   }
@@ -168,55 +173,203 @@ cloud_facet_grob <- function(panels, layout) {
   )
 }
 
-#' Save a rendered LiDAR plot as a native-size PNG
+#' Save a rendered LiDAR plot to a file
 #'
-#' Write a \code{\link{plot_lidar}()} figure to a PNG file at its native pixel
-#' resolution, fitting the projected frame, axis labels, facet strips, and
-#' colour guide with a small margin. Because the point raster is written at 1:1
-#' pixels without rescaling, point diameters stay exact.
+#' Export a \code{\link{plot_lidar}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
+#' With no explicit dimensions or \code{dpi}, raster files are written at their
+#' exact 1:1 native pixel size and vector files use the matching auto-fitted
+#' physical size in inches.
 #'
 #' @param plot A plot object returned by \code{\link{plot_lidar}()}.
-#' @param file A PNG path in an existing directory. An existing file at that
-#'   path is overwritten.
+#' @param file Output path in an existing directory. The format is inferred
+#'   from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
+#'   \code{.tif}, \code{.tiff}, \code{.pdf}, or \code{.svg}). An existing file
+#'   at that path is overwritten.
+#' @param width,height Optional output dimensions in \code{units}. When both
+#'   are NULL, the plot's auto-fitted native dimensions are used. Supplying
+#'   only one computes the other from the plot's auto-fitted aspect ratio.
+#' @param units Units for \code{width} and \code{height}: \code{"in"}
+#'   (default), \code{"cm"}, \code{"mm"}, or \code{"px"}.
+#' @param dpi Output resolution in dots per inch for raster formats (and for
+#'   converting \code{units = "px"} to inches in vector formats). When NULL,
+#'   defaults to the plot's native DPI if \code{width} and \code{height} are
+#'   omitted, proportional DPI for \code{units = "px"}, or \code{300} when
+#'   physical \code{width} or \code{height} is supplied.
+#' @param bg Background colour (default \code{"white"}). Use
+#'   \code{"transparent"} for a transparent background in formats that support
+#'   alpha (PNG, TIFF, PDF, SVG).
+#' @param ... Additional arguments passed to the underlying graphics device
+#'   (for example \code{quality} for JPEG or \code{compression} for TIFF).
 #'
 #' @return The expanded output file path, invisibly.
 #'
 #' @details
 #' Each panel fits the projected frame and axis labels with a small margin, so
-#' the exported PNG can be landscape or portrait. Facet panels share the same
-#' dimensions.
+#' auto-fitted exports can be landscape or portrait. Facet panels share the
+#' same dimensions.
 #'
-#' For custom dimensions or other export formats, pass the plot explicitly as
-#' the \code{plot} argument to \code{ggplot2::ggsave()}, if installed, or draw
-#' it on a graphics device with \code{grid::grid.draw()}.
+#' Because the point cloud is rasterized during \code{\link{plot_lidar}()} at
+#' \code{render_options(panel_px = ...)}, exporting a raster image larger than
+#' the rendered \code{panel_px} upscales the point layer while keeping axes,
+#' text, and guides sharp at the requested \code{dpi}. When noticeable
+#' upscaling occurs (more than 10\% above \code{panel_px}), \code{plot_save()}
+#' warns with the \code{panel_px} value needed for 1:1 point sharpness. In PDF
+#' and SVG exports, axes, grid lines, labels, and guides are vector graphics
+#' while the point layer remains an embedded raster.
 #'
 #' @examples
 #' cloud <- data.frame(X = c(0, 1, 2), Y = c(0, 1, 0), Z = c(0, 3, 6))
-#' p <- plot_lidar(cloud, render = render_options(resolution = 128))
+#' p <- plot_lidar(cloud, render = render_options(panel_px = 128))
 #' out <- tempfile(fileext = ".png")
-#' save_lidar_png(p, out)
+#' plot_save(p, out)
 #' unlink(out)
 #' @export
-save_lidar_png <- function(plot, file) {
+plot_save <- function(plot, file, width = NULL, height = NULL,
+                      units = c("in", "cm", "mm", "px"), dpi = NULL,
+                      bg = "white", ...) {
   export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
   if (is.null(export)) {
     stop("`plot` must be a plot object returned by `plot_lidar()`.", call. = FALSE)
   }
-  file <- cloud_png_path(file)
-  save_cloud_png(export$panels, file, export$layout, export$legend, export$dpi)
-  invisible(file)
+  target <- cloud_export_path(file)
+  units <- match.arg(units)
+  bg <- check_cloud_bg(bg, target$format)
+  if (!is.null(width) && (!finite_cloud_vector(width, 1L) || width <= 0)) {
+    stop("`width` must be a positive finite number or NULL.", call. = FALSE)
+  }
+  if (!is.null(height) && (!finite_cloud_vector(height, 1L) || height <= 0)) {
+    stop("`height` must be a positive finite number or NULL.", call. = FALSE)
+  }
+  if (!is.null(dpi) && (!finite_cloud_vector(dpi, 1L) || dpi <= 0)) {
+    stop("`dpi` must be a positive finite number or NULL.", call. = FALSE)
+  }
+
+  native_px <- cloud_png_size(export$layout, export$panels[[1L]]$fit$size, export$dpi)
+  native_dpi <- export$dpi
+  native_in <- native_px / native_dpi
+  aspect <- native_px[1L] / native_px[2L]
+  is_raster <- target$format %in% c("png", "jpg", "jpeg", "tif", "tiff")
+
+  if (is.null(width) && is.null(height)) {
+    size_in <- native_in
+    export_dpi <- if (is.null(dpi)) native_dpi else dpi
+    size_px <- if (is.null(dpi)) native_px else pmax(1L, as.integer(round(size_in * export_dpi)))
+    use_native <- is_raster && is.null(dpi)
+  } else {
+    if (is.null(height)) height <- width / aspect
+    if (is.null(width)) width <- height * aspect
+    if (units == "px") {
+      size_px <- pmax(1L, as.integer(round(c(width, height))))
+      export_dpi <- if (!is.null(dpi)) {
+        dpi
+      } else if (is_raster) {
+        native_dpi * min(size_px / native_px)
+      } else {
+        300
+      }
+      size_in <- size_px / export_dpi
+    } else {
+      scale_to_in <- switch(units, "in" = 1, cm = 1 / 2.54, mm = 1 / 25.4)
+      size_in <- c(width, height) * scale_to_in
+      export_dpi <- if (is.null(dpi)) 300 else dpi
+      size_px <- pmax(1L, as.integer(round(size_in * export_dpi)))
+    }
+    use_native <- FALSE
+  }
+
+  if (is_raster && !use_native) {
+    target_panel_px <- cloud_target_panel_px(export, size_in, export_dpi)
+    if (target_panel_px > 1.1 * export$panel_px) {
+      needed <- ceiling(target_panel_px)
+      advice <- if (needed <= 3000) {
+        sprintf("For 1:1 point sharpness, re-render with `render_options(panel_px = %d)`.", needed)
+      } else {
+        "For sharper points, re-render with a higher `render_options(panel_px = ...)` (up to 3000)."
+      }
+      warning(sprintf("Point layer upscaled from %d px to ~%d px per panel. %s",
+                      export$panel_px, needed, advice), call. = FALSE)
+    }
+  }
+
+  open_cloud_device(target$format, target$file, size_px, size_in, export_dpi, bg, ...)
+  on.exit(grDevices::dev.off())
+  panels <- lapply(export$panels, function(panel) {
+    panel$native <- use_native
+    panel
+  })
+  grid::grid.draw(cloud_figure_grob(panels, export$layout, export$legend, bg = bg))
+  invisible(target$file)
 }
 
-cloud_png_path <- function(file) {
-  if (!is.character(file) || length(file) != 1L || is.na(file) ||
-      !grepl("\\.png$", file, ignore.case = TRUE)) {
-    stop("`file` must be a single PNG path.", call. = FALSE)
+cloud_export_path <- function(file) {
+  supported <- c("png", "jpg", "jpeg", "tif", "tiff", "pdf", "svg")
+  if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
+    stop("`file` must be a single file path.", call. = FALSE)
+  }
+  ext <- tolower(sub("^.*\\.([^.]+)$", "\\1", basename(file)))
+  if (identical(ext, tolower(basename(file))) || !ext %in% supported) {
+    stop(sprintf("Unsupported file extension in `file`. Supported formats: %s.",
+                 paste(supported, collapse = ", ")), call. = FALSE)
   }
   file <- path.expand(file)
   if (!dir.exists(dirname(file)) || dir.exists(file)) {
-    stop("`file` must name a PNG in an existing directory.", call. = FALSE)
+    stop("`file` must name a file in an existing directory.", call. = FALSE)
   }
-  file
+  list(file = file, format = ext)
+}
+
+check_cloud_bg <- function(bg, format) {
+  if (!is.character(bg) || length(bg) != 1L || is.na(bg) || !nzchar(bg)) {
+    stop("`bg` must be a single colour name, hex string, or \"transparent\".", call. = FALSE)
+  }
+  rgba <- tryCatch(grDevices::col2rgb(bg, alpha = TRUE), error = function(e) NULL)
+  if (is.null(rgba)) {
+    stop(sprintf("Invalid `bg` colour: '%s'.", bg), call. = FALSE)
+  }
+  if (format %in% c("jpg", "jpeg") && rgba[4L, 1L] != 255L) {
+    stop("JPEG export requires an opaque `bg` colour.", call. = FALSE)
+  }
+  bg
+}
+
+open_cloud_device <- function(format, file, size_px, size_in, dpi, bg, ...) {
+  if (format == "png") {
+    ragg::agg_png(file, width = size_px[1L], height = size_px[2L], res = dpi,
+                  background = bg, ...)
+  } else if (format %in% c("jpg", "jpeg")) {
+    ragg::agg_jpeg(file, width = size_px[1L], height = size_px[2L], res = dpi,
+                   background = bg, ...)
+  } else if (format %in% c("tif", "tiff")) {
+    ragg::agg_tiff(file, width = size_px[1L], height = size_px[2L], res = dpi,
+                   background = bg, ...)
+  } else if (format == "pdf") {
+    grDevices::pdf(file, width = size_in[1L], height = size_in[2L], bg = bg, ...)
+  } else if (format == "svg") {
+    if (!isTRUE(capabilities("cairo"))) {
+      stop("SVG export requires Cairo support in R.", call. = FALSE)
+    }
+    grDevices::svg(file, width = size_in[1L], height = size_in[2L], bg = bg, ...)
+  }
+}
+
+cloud_target_panel_px <- function(export, size_in, dpi) {
+  layout <- export$layout
+  avail_in <- size_in
+  if (!is.null(layout$labels) || !is.null(layout$guide_width)) {
+    ragg::agg_capture(width = 1, height = 1, res = dpi)
+    on.exit(grDevices::dev.off())
+    if (!is.null(layout$guide_width)) {
+      guide_w <- grid::convertWidth(layout$guide_width, "inches", valueOnly = TRUE)
+      avail_in[1L] <- max(0, avail_in[1L] - guide_w)
+    }
+    if (!is.null(layout$labels)) {
+      strip_h <- grid::convertHeight(layout$strip_height, "inches", valueOnly = TRUE)
+      avail_in[2L] <- max(0, avail_in[2L] - strip_h * layout$rows)
+    }
+  }
+  panel_in <- avail_in / c(layout$columns, layout$rows)
+  side_in <- min(panel_in / export$panels[[1L]]$fit$span)
+  side_in * dpi
 }
 
 cloud_png_size <- function(layout, panel_size, dpi) {
@@ -237,15 +390,4 @@ cloud_png_size <- function(layout, panel_size, dpi) {
     size[2] <- max(size[2], ceiling(grid::convertHeight(layout$guide_height, "inches", valueOnly = TRUE) * dpi))
   }
   size
-}
-
-save_cloud_png <- function(panels, file, layout, legend, dpi) {
-  size <- cloud_png_size(layout, panels[[1L]]$fit$size, dpi)
-  ragg::agg_png(file, width = size[1], height = size[2], res = dpi, background = "white")
-  on.exit(grDevices::dev.off())
-  panels <- lapply(panels, function(panel) {
-    panel$native <- TRUE
-    panel
-  })
-  grid::grid.draw(cloud_figure_grob(panels, layout, legend))
 }

@@ -9,11 +9,11 @@
 #'   \code{Z} coordinates in metres.
 #' @param camera Camera settings from \code{\link{camera_view}}. NULL uses the
 #'   default \code{plot_lidar()} camera.
-#' @param resolution Panel resolution for the resulting plot, as in
+#' @param panel_px Panel raster size in pixels for the resulting plot, as in
 #'   \code{\link{render_options}}.
-#' @param bins Number of thinning cells per image dimension (1 to 1200).
+#' @param bins Number of thinning cells per image dimension (1 to 3000).
 #'   Defaults to one cell per output pixel. Use a smaller value for coarser
-#'   thinning at the same output resolution.
+#'   thinning at the same \code{panel_px}.
 #' @param frame Optional \code{\link{plot_frame}()} settings (\code{center},
 #'   \code{plot_width}, and \code{zlim}) as in \code{\link{plot_lidar}}.
 #'   Omitted settings are calculated from the full input, before thinning.
@@ -36,16 +36,16 @@
 #'
 #' @examples
 #' cloud <- data.frame(X = c(0, 0, 1), Y = c(0, 0, 1), Z = c(2, 2, 5))
-#' preview <- thin_lidar_view(cloud, resolution = 128)
+#' preview <- thin_lidar_view(cloud, panel_px = 128)
 #' do.call(plot_lidar, preview)
 #' @useDynLib lidRviz, .registration = TRUE
 #' @export
-thin_lidar_view <- function(data, camera = NULL, resolution = 900L, bins = resolution,
+thin_lidar_view <- function(data, camera = NULL, panel_px = 900L, bins = panel_px,
                             frame = NULL) {
   xyz <- cloud_data(data)
   options <- cloud_camera_options(camera)
-  render <- render_options(resolution = resolution, view_thinning = FALSE)
-  check_cloud_number(bins, "bins", 1, 1200, whole = TRUE)
+  render <- render_options(panel_px = panel_px, view_thinning = FALSE)
+  check_cloud_number(bins, "bins", 1, 3000, whole = TRUE)
   check_cloud_component(frame, "plot_frame", "frame")
 
   bounds <- cloud_coordinate_bounds(xyz)

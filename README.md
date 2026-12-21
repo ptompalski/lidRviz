@@ -50,10 +50,11 @@ intensity <- plot_lidar(
 
 Use `point_style()` for point size, colours, and colour guides,
 `camera_view()` for the view, `axis_style()` for axes, `plot_frame()`
-for explicit spatial bounds, and `render_options()` for panel
-resolution, view thinning, and Eye-Dome Lighting. Use `save_lidar_png()`
-to export a plot at its native pixel size. Panel resolution sets the
-point raster size, not an explicit export width or height.
+for explicit spatial bounds, and `render_options()` for panel raster
+size (`panel_px`), view thinning, and Eye-Dome Lighting. Use
+`plot_save()` to export figures to PNG, JPEG, TIFF, PDF, or SVG.
+`panel_px` sets the point raster size per panel, not an explicit export
+width or height.
 
 ### Custom styling
 
@@ -108,7 +109,7 @@ megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR
 plot_lidar(
   megaplot,
   points = point_style(size_px = 3, color_range = c(0, 30)),
-  render = render_options(resolution = 800)
+  render = render_options(panel_px = 800)
 )
 ```
 

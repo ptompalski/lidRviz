@@ -35,7 +35,7 @@ A \pkg{grid} grob of class \code{"lidRviz_plot"} containing the
   is automatically printed to the active graphics device. Assign the result
   to keep it without drawing; use \code{print()} to display it on a new page,
   \code{grid::grid.draw()} to draw it on the current page, or
-  \code{\link{save_lidar_png}()} to save it at its native pixel size.
+  \code{\link{plot_save}()} to export it to PNG, JPEG, TIFF, PDF, or SVG.
   Resizing for composition scales the rasterized point layer along with the
   panel.
 }
@@ -63,11 +63,10 @@ categorical colours), and keep the camera and render options fixed.
 Missing values, non-finite numeric values, and empty category labels are
 coloured grey. The renderer is intended for plot-scale point clouds.
 
-Use \code{\link{save_lidar_png}()} to export a native-size PNG without
-rescaling the point layer. For custom dimensions or other export formats,
-pass a saved grob explicitly as the \code{plot} argument to
-\code{ggplot2::ggsave()}, if installed. In vector formats such as PDF and
-SVG, the point layer remains rasterized.
+Use \code{\link{plot_save}()} to export figures at their native pixel size
+or at explicit physical dimensions and DPI. You can also pass a saved grob
+as the \code{plot} argument to \code{ggplot2::ggsave()}, if installed. In
+vector formats such as PDF and SVG, the point layer remains rasterized.
 }
 \examples{
 cloud <- data.frame(
@@ -76,7 +75,7 @@ cloud <- data.frame(
   Z = c(0, 3, 6, 8),
   tree_id = c(1L, 1L, 2L, 2L)
 )
-preview_render <- render_options(resolution = 256)
+preview_render <- render_options(panel_px = 256)
 plot_lidar(data = cloud, render = preview_render)
 tree_figure <- plot_lidar(
   cloud, points = point_style(color_by = "tree_id", color_mode = "categorical"),

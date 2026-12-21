@@ -20,7 +20,7 @@ point_style(
 
 camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
-render_options(resolution = 900L, view_thinning = "auto", edl_strength = 18)
+render_options(panel_px = 900L, view_thinning = "auto", edl_strength = 18)
 
 plot_frame(center = NULL, plot_width = NULL, zlim = NULL)
 
@@ -82,15 +82,17 @@ or \code{"orthographic"}. NULL leaves the default unchanged.}
 exaggerate perspective. NULL keeps the default mild view (about 14.25
 degrees). Do not supply \code{fov} for an orthographic camera.}
 
-\item{resolution}{Reference side length in pixels for rendering each panel,
-a whole number from 128 to 1200. Auto-fitting sets the final panel
-dimensions without changing the point diameter. Facet labels and the
-guide take additional space in exported PNGs.}
+\item{panel_px}{Reference side length in pixels for rasterizing each panel's
+point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
+sets the final panel dimensions without changing the point diameter.
+Increase \code{panel_px} when exporting large high-DPI figures with
+\code{\link{plot_save}()}. Facet labels and the guide take additional
+space in exported figures.}
 
 \item{view_thinning}{\code{"auto"} (default) thins panels with more than
 500,000 input points. \code{TRUE} always thins and \code{FALSE} never
 thins. Each panel keeps the nearest point per screen-space cell, using
-a finer grid for smaller points or higher panel resolutions.}
+a finer grid for smaller points or larger \code{panel_px}.}
 
 \item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.
 Defaults to 18.}

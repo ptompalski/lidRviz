@@ -47,14 +47,16 @@
 #' @param text_color Colour of the axes, tick marks, and labels.
 #' @param show_tick_labels Logical; show the numeric tick labels. Tick marks
 #'   and grid lines are unaffected.
-#' @param resolution Reference side length in pixels for rendering each panel,
-#'   a whole number from 128 to 1200. Auto-fitting sets the final panel
-#'   dimensions without changing the point diameter. Facet labels and the
-#'   guide take additional space in exported PNGs.
+#' @param panel_px Reference side length in pixels for rasterizing each panel's
+#'   point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
+#'   sets the final panel dimensions without changing the point diameter.
+#'   Increase \code{panel_px} when exporting large high-DPI figures with
+#'   \code{\link{plot_save}()}. Facet labels and the guide take additional
+#'   space in exported figures.
 #' @param view_thinning \code{"auto"} (default) thins panels with more than
 #'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
 #'   thins. Each panel keeps the nearest point per screen-space cell, using
-#'   a finer grid for smaller points or higher panel resolutions.
+#'   a finer grid for smaller points or larger \code{panel_px}.
 #' @param center The centre of the square plot frame, as an \code{X, Y} pair
 #'   in the input coordinate system. Defaults to the midpoint of the input's
 #'   XY bounds.
@@ -99,14 +101,14 @@ camera_view <- function(azimuth = NULL, elevation = NULL, projection = NULL, fov
 
 #' @rdname plot_components
 #' @export
-render_options <- function(resolution = 900L, view_thinning = "auto", edl_strength = 18) {
-  check_cloud_number(resolution, "resolution", 128, 1200, whole = TRUE)
+render_options <- function(panel_px = 900L, view_thinning = "auto", edl_strength = 18) {
+  check_cloud_number(panel_px, "panel_px", 128, 3000, whole = TRUE)
   if (!identical(view_thinning, "auto") && !identical(view_thinning, TRUE) &&
       !identical(view_thinning, FALSE)) {
     stop('`view_thinning` must be "auto", TRUE, or FALSE.', call. = FALSE)
   }
   check_cloud_number(edl_strength, "edl_strength", 0, 500)
-  cloud_component("render_options", resolution = resolution,
+  cloud_component("render_options", panel_px = panel_px,
                   view_thinning = view_thinning, edl_strength = edl_strength)
 }
 

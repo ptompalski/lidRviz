@@ -7,8 +7,8 @@
 thin_lidar_view(
   data,
   camera = NULL,
-  resolution = 900L,
-  bins = resolution,
+  panel_px = 900L,
+  bins = panel_px,
   frame = NULL
 )
 }
@@ -19,12 +19,12 @@ thin_lidar_view(
 \item{camera}{Camera settings from \code{\link{camera_view}}. NULL uses the
 default \code{plot_lidar()} camera.}
 
-\item{resolution}{Panel resolution for the resulting plot, as in
+\item{panel_px}{Panel raster size in pixels for the resulting plot, as in
 \code{\link{render_options}}.}
 
-\item{bins}{Number of thinning cells per image dimension (1 to 1200).
+\item{bins}{Number of thinning cells per image dimension (1 to 3000).
 Defaults to one cell per output pixel. Use a smaller value for coarser
-thinning at the same output resolution.}
+thinning at the same \code{panel_px}.}
 
 \item{frame}{Optional \code{\link{plot_frame}()} settings (\code{center},
 \code{plot_width}, and \code{zlim}) as in \code{\link{plot_lidar}}.
@@ -55,6 +55,6 @@ a shared named palette for comparable categorical colours.
 }
 \examples{
 cloud <- data.frame(X = c(0, 0, 1), Y = c(0, 0, 1), Z = c(2, 2, 5))
-preview <- thin_lidar_view(cloud, resolution = 128)
+preview <- thin_lidar_view(cloud, panel_px = 128)
 do.call(plot_lidar, preview)
 }

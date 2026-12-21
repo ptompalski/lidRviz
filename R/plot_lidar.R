@@ -24,7 +24,7 @@
 #'   is automatically printed to the active graphics device. Assign the result
 #'   to keep it without drawing; use \code{print()} to display it on a new page,
 #'   \code{grid::grid.draw()} to draw it on the current page, or
-#'   \code{\link{save_lidar_png}()} to save it at its native pixel size.
+#'   \code{\link{plot_save}()} to export it to PNG, JPEG, TIFF, PDF, or SVG.
 #'   Resizing for composition scales the rasterized point layer along with the
 #'   panel.
 #'
@@ -44,11 +44,10 @@
 #' Missing values, non-finite numeric values, and empty category labels are
 #' coloured grey. The renderer is intended for plot-scale point clouds.
 #'
-#' Use \code{\link{save_lidar_png}()} to export a native-size PNG without
-#' rescaling the point layer. For custom dimensions or other export formats,
-#' pass a saved grob explicitly as the \code{plot} argument to
-#' \code{ggplot2::ggsave()}, if installed. In vector formats such as PDF and
-#' SVG, the point layer remains rasterized.
+#' Use \code{\link{plot_save}()} to export figures at their native pixel size
+#' or at explicit physical dimensions and DPI. You can also pass a saved grob
+#' as the \code{plot} argument to \code{ggplot2::ggsave()}, if installed. In
+#' vector formats such as PDF and SVG, the point layer remains rasterized.
 #'
 #' @examples
 #' cloud <- data.frame(
@@ -57,7 +56,7 @@
 #'   Z = c(0, 3, 6, 8),
 #'   tree_id = c(1L, 1L, 2L, 2L)
 #' )
-#' preview_render <- render_options(resolution = 256)
+#' preview_render <- render_options(panel_px = 256)
 #' plot_lidar(data = cloud, render = preview_render)
 #' tree_figure <- plot_lidar(
 #'   cloud, points = point_style(color_by = "tree_id", color_mode = "categorical"),
@@ -85,7 +84,7 @@ plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,
   )
   camera_options <- cloud_camera_options(camera)
   if (is.null(render)) render <- render_options()
-  resolution <- render$resolution
+  panel_px <- render$panel_px
   view_thinning <- render$view_thinning
   edl_strength <- render$edl_strength
   mode <- match.arg(point_options$color_mode, c("auto", "continuous", "categorical"))
@@ -99,12 +98,12 @@ plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,
   legend <- if (!is.null(point_options$guide)) cloud_guide_grob(scale, point_options$guide)
   geometry <- cloud_camera_frame(settings, camera_options)
   frame_geom <- geometry$frame
-  radius <- frame_geom$side * point_options$point_px / (2 * resolution)
-  bins <- min(resolution, ceiling(2.5 * resolution / point_options$point_px))
+  radius <- frame_geom$side * point_options$point_px / (2 * panel_px)
+  bins <- min(panel_px, ceiling(2.5 * panel_px / point_options$point_px))
   panes <- plot_panes_grob(settings, frame_geom$project)
   axes_grob <- plot_axes_grob(settings, frame_geom$project)
-  dpi <- 120 * resolution / 900
-  fit <- cloud_panel_fit(frame_geom$project(plot_box_corners(settings)), axes_grob, resolution, dpi)
+  dpi <- 120 * panel_px / 900
+  fit <- cloud_panel_fit(frame_geom$project(plot_box_corners(settings)), axes_grob, panel_px, dpi)
   panel <- function(rows) {
     count <- if (is.null(rows)) nrow(data) else length(rows)
     if (isTRUE(view_thinning) || (identical(view_thinning, "auto") && count > 500000L)) {
@@ -114,14 +113,15 @@ plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,
     values <- data[[scale$column]]
     colors <- cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
     layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame_geom,
-                                resolution, edl_strength)
+                                panel_px, edl_strength)
     cloud_panel_grob(layer, panes, axes_grob, fit)
   }
   panels <- lapply(if (is.null(groups)) list(NULL) else groups, panel)
   layout <- cloud_figure_layout(groups, facets, legend)
   figure <- cloud_figure_grob(panels, layout, legend)
   attr(figure, "lidRviz_export") <- list(panels = panels, layout = layout,
-                                         legend = legend, dpi = dpi)
+                                         legend = legend, dpi = dpi,
+                                         panel_px = panel_px)
   class(figure) <- c("lidRviz_plot", class(figure))
   figure
 }
