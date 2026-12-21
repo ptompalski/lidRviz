@@ -13,7 +13,7 @@ output:
 
 I built it because I got tired of taking screenshots in CloudCompare or fighting the limitations of `ggplot2` and `rgl`, only to have Reviewer 2 ask for a different colour scale. It's a work in progress, far from perfect, and I'm sure there are bugs.
 
-![](docs/plot-cloud-examples.png)
+
 
 ## Installation
 
@@ -24,6 +24,8 @@ library(lidRviz)
 ```
 
 ## Examples
+
+![](docs/plot-cloud-examples.png)
 
 Start with a LAS object loaded with `lidR::readLAS()`. Install `lidR` if needed (`install.packages("lidR")`). Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan from [3Dtrees dataset 3710](https://3dtrees.earth/datasets/3710) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The examples colour points by height, tree ID (`treeID`), or return intensity (`Intensity`).
 

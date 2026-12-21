@@ -11,8 +11,6 @@ fighting the limitations of `ggplot2` and `rgl`, only to have Reviewer 2
 ask for a different colour scale. It’s a work in progress, far from
 perfect, and I’m sure there are bugs.
 
-![](docs/plot-cloud-examples.png)
-
 ## Installation
 
 ``` r
@@ -22,6 +20,8 @@ library(lidRviz)
 ```
 
 ## Examples
+
+![](docs/plot-cloud-examples.png)
 
 Start with a LAS object loaded with `lidR::readLAS()`. Install `lidR` if
 needed (`install.packages("lidR")`). Here, `pointcloud` is a 30 × 30 m
