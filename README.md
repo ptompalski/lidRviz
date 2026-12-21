@@ -122,21 +122,24 @@ tree_view <- plot_lidar(singletree, point_px = 2)
 By setting the camera at a low elevation angle, you can create a
 near-side-on view of a forest transect. This 80 × 5 m transect also uses
 UAV laser scan data from [3Dtrees dataset
-3710](https://3dtrees.earth/datasets/3710).
+3710](https://3dtrees.earth/datasets/3710). Each tree ID gets a randomly
+assigned colour; points without a tree ID stay grey.
 
 ``` r
 plot_lidar(
-  transect, 
+  transect,
   color_by = "treeID", color_mode = "categorical",
+  palette = sample(grDevices::hcl.colors(
+    length(unique(stats::na.omit(transect$treeID))), "Dark 3"
+  )),
   point_px = 2,
   camera = camera_view(projection = "orthographic", azimuth = 178, elevation = 5),
   axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
 )
 ```
 
-![Two near-side-on views of the same 80 by 5 m forest transect, coloured
-by tree ID on the left and return number on the
-right](docs/plot-cloud-transect.png)
+![Near-side-on view of an 80 by 5 m forest transect with randomly
+assigned colours for tree IDs](docs/plot-cloud-transect.png)
 
 ## View thinning for faster plotting
 
