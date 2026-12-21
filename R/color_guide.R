@@ -13,7 +13,7 @@
 #' @param ncol Number of columns for categorical keys. NULL uses enough
 #'   columns for at most 12 keys per column.
 #' @return A settings object for the \code{guide} argument of
-#'   \code{\link{plot_lidar}}.
+#'   \code{\link{point_style}}.
 #' @export
 color_guide <- function(title = NULL, breaks = NULL, ncol = NULL) {
   check_cloud_label(title, "title")

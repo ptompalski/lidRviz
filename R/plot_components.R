@@ -1,7 +1,7 @@
-#' Reusable point, camera, lighting, axis, and rendering settings
+#' Reusable point, camera, axis, frame, and rendering settings
 #'
 #' Pass these components to \code{\link{plot_lidar}} to reuse settings across
-#' figures. Omitted point, camera, and lighting settings use the plot defaults.
+#' figures. Omitted point, camera, and frame settings use the plot defaults.
 #'
 #' @param size_px Point diameter in pixels at native size, a whole number from
 #'   1 to 8. Defaults to 5.
@@ -9,7 +9,7 @@
 #'   Defaults to 151.
 #' @param elevation Camera elevation in degrees above horizontal (5 to 80).
 #'   Defaults to 31.
-#' @param strength Eye-Dome Lighting strength, from 0 (off) to 500.
+#' @param edl_strength Eye-Dome Lighting strength, from 0 (off) to 500.
 #'   Defaults to 18.
 #' @param projection Camera projection: \code{"perspective"} (the default)
 #'   or \code{"orthographic"}. NULL leaves the default unchanged.
@@ -35,6 +35,8 @@
 #'   needs at least one colour per observed category, assigned in sorted
 #'   order (factor level order for factors). Use names matching category
 #'   values to keep colours consistent across clouds.
+#' @param guide An optional \code{\link{color_guide}()} for the point colours.
+#'   NULL omits the guide.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
 #'   frame are omitted. Horizontal positions are distances within the frame.
@@ -48,13 +50,25 @@
 #' @param resolution Reference side length in pixels for rendering each panel,
 #'   a whole number from 128 to 1200. Auto-fitting sets the final panel
 #'   dimensions without changing the point diameter. Facet labels and the
-#'   guide take additional space in the PNG.
+#'   guide take additional space in exported PNGs.
 #' @param view_thinning \code{"auto"} (default) thins panels with more than
 #'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
 #'   thins. Each panel keeps the nearest point per screen-space cell, using
 #'   a finer grid for smaller points or higher panel resolutions.
+#' @param center The centre of the square plot frame, as an \code{X, Y} pair
+#'   in the input coordinate system. Defaults to the midpoint of the input's
+#'   XY bounds.
+#' @param plot_width The side length of the square plot frame, in metres. By
+#'   default, the smallest square around \code{center} that encloses the cloud
+#'   is padded on each side by 5\% of its width. If all XY coordinates are at
+#'   the centre, the default width is 1 m.
+#' @param zlim The lower and upper bounds of the vertical frame, in metres.
+#'   Defaults to the cloud's height range with 5\% of its span added at each
+#'   end. For a constant height, the margin is 5\% of the enclosing square's
+#'   unpadded width (using at least 1 m as the reference width).
 #' @return A settings object for the corresponding argument to
-#'   \code{\link{plot_lidar}}.
+#'   \code{\link{plot_lidar}} (and \code{\link{thin_lidar_view}} for
+#'   \code{camera_view} and \code{plot_frame}).
 #'
 #' @name plot_components
 NULL
@@ -62,9 +76,11 @@ NULL
 #' @rdname plot_components
 #' @export
 point_style <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
-                         color_range = NULL, palette = NULL) {
+                        color_range = NULL, palette = NULL, guide = NULL) {
+  check_cloud_component(guide, "color_guide", "guide")
   cloud_component("point_style", point_px = size_px, color_by = color_by,
-                  color_mode = color_mode, color_range = color_range, palette = palette)
+                  color_mode = color_mode, color_range = color_range, palette = palette,
+                  guide = guide)
 }
 
 #' @rdname plot_components
@@ -83,19 +99,28 @@ camera_view <- function(azimuth = NULL, elevation = NULL, projection = NULL, fov
 
 #' @rdname plot_components
 #' @export
-eye_dome <- function(strength = NULL) {
-  cloud_component("eye_dome", edl_strength = strength)
-}
-
-#' @rdname plot_components
-#' @export
-render_options <- function(resolution = 900L, view_thinning = "auto") {
+render_options <- function(resolution = 900L, view_thinning = "auto", edl_strength = 18) {
   check_cloud_number(resolution, "resolution", 128, 1200, whole = TRUE)
   if (!identical(view_thinning, "auto") && !identical(view_thinning, TRUE) &&
       !identical(view_thinning, FALSE)) {
     stop('`view_thinning` must be "auto", TRUE, or FALSE.', call. = FALSE)
   }
-  cloud_component("render_options", resolution = resolution, view_thinning = view_thinning)
+  check_cloud_number(edl_strength, "edl_strength", 0, 500)
+  cloud_component("render_options", resolution = resolution,
+                  view_thinning = view_thinning, edl_strength = edl_strength)
+}
+
+#' @rdname plot_components
+#' @export
+plot_frame <- function(center = NULL, plot_width = NULL, zlim = NULL) {
+  if (!is.null(center) && !finite_cloud_vector(center, 2L)) {
+    stop("`center` must be a finite numeric pair (X, Y).", call. = FALSE)
+  }
+  if (!is.null(plot_width) && (!finite_cloud_vector(plot_width, 1L) || plot_width <= 0)) {
+    stop("`plot_width` must be a positive finite width in metres.", call. = FALSE)
+  }
+  if (!is.null(zlim)) check_cloud_limits(zlim, "zlim")
+  cloud_component("plot_frame", center = center, plot_width = plot_width, zlim = zlim)
 }
 
 #' @rdname plot_components

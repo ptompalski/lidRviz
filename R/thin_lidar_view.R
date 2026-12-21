@@ -14,13 +14,13 @@
 #' @param bins Number of thinning cells per image dimension (1 to 1200).
 #'   Defaults to one cell per output pixel. Use a smaller value for coarser
 #'   thinning at the same output resolution.
-#' @param ... Optional named \code{center}, \code{plot_width}, and \code{zlim}
-#'   as in \code{\link{plot_lidar}}. Omitted settings are calculated from the
-#'   full input, before thinning.
+#' @param frame Optional \code{\link{plot_frame}()} settings (\code{center},
+#'   \code{plot_width}, and \code{zlim}) as in \code{\link{plot_lidar}}.
+#'   Omitted settings are calculated from the full input, before thinning.
 #'
 #' @return A named list of arguments for \code{\link{plot_lidar}}, including
 #'   \code{data} (the selected rows, in input order, with all point attributes)
-#'   and the camera, frame, and default height colour range from the full
+#'   and the camera, \code{frame}, and default height colour range from the full
 #'   input. LAS input remains a LAS. The \code{points} component carries the
 #'   colour range, and the \code{render} component disables further thinning.
 #'
@@ -40,22 +40,25 @@
 #' do.call(plot_lidar, preview)
 #' @useDynLib lidRviz, .registration = TRUE
 #' @export
-thin_lidar_view <- function(data, camera = NULL, resolution = 900L, bins = resolution, ...) {
-  optional <- cloud_optional_args(list(...), c("center", "plot_width", "zlim"))
+thin_lidar_view <- function(data, camera = NULL, resolution = 900L, bins = resolution,
+                            frame = NULL) {
   xyz <- cloud_data(data)
   options <- cloud_camera_options(camera)
   render <- render_options(resolution = resolution, view_thinning = FALSE)
   check_cloud_number(bins, "bins", 1, 1200, whole = TRUE)
+  check_cloud_component(frame, "plot_frame", "frame")
 
   bounds <- cloud_coordinate_bounds(xyz)
-  settings <- cloud_frame_settings(xyz, optional$center, optional$plot_width, optional$zlim,
+  settings <- cloud_frame_settings(xyz, frame$center, frame$plot_width, frame$zlim,
                                    axes = NULL, bounds = bounds)
   geometry <- cloud_camera_frame(settings, options)
   rows <- cloud_view_rows(xyz, settings, geometry, bins)
   points <- if (inherits(data, "LAS")) data[rows] else data[rows, , drop = FALSE]
-  list(data = points, center = settings$center, plot_width = settings$plot_width,
-       zlim = settings$zlim, camera = camera, render = render,
-       points = point_style(color_range = cloud_height_color_limits(bounds$Z, optional$zlim)))
+  list(data = points,
+       frame = plot_frame(center = settings$center, plot_width = settings$plot_width,
+                          zlim = settings$zlim),
+       camera = camera, render = render,
+       points = point_style(color_range = cloud_height_color_limits(bounds$Z, frame$zlim)))
 }
 
 cloud_view_rows <- function(data, settings, geometry, bins, candidates = NULL) {

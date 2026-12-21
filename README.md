@@ -48,11 +48,12 @@ intensity <- plot_lidar(
 )
 ```
 
-Use `point_style()` for point size and colours, `camera_view()` for the
-view, `axis_style()` for axes, and `eye_dome()` for lighting. Use
-`render_options()` for panel resolution and view thinning. Panel
-resolution sets the point raster size, not an explicit export width or
-height.
+Use `point_style()` for point size, colours, and colour guides,
+`camera_view()` for the view, `axis_style()` for axes, `plot_frame()`
+for explicit spatial bounds, and `render_options()` for panel
+resolution, view thinning, and Eye-Dome Lighting. Use `save_lidar_png()`
+to export a plot at its native pixel size. Panel resolution sets the
+point raster size, not an explicit export width or height.
 
 ### Custom styling
 
@@ -86,8 +87,8 @@ background.
 ![](docs/plot-cloud-edl.png)
 
 ``` r
-without_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 0))
-with_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 18))
+without_edl <- plot_lidar(pointcloud, render = render_options(edl_strength = 0))
+with_edl <- plot_lidar(pointcloud, render = render_options(edl_strength = 18))
 ```
 
 ### Different point cloud types

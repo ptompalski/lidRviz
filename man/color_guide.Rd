@@ -19,7 +19,7 @@ columns for at most 12 keys per column.}
 }
 \value{
 A settings object for the \code{guide} argument of
-  \code{\link{plot_lidar}}.
+  \code{\link{point_style}}.
 }
 \description{
 The guide uses the scale that mapped the point colours, before Eye-Dome

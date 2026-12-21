@@ -11,43 +11,22 @@
 #'   columns \code{X}, \code{Y}, and \code{Z}. Coordinates must be in metres
 #'   and \code{Z} must already be height above ground. Other columns can be
 #'   used to colour points without changing their positions.
-#' @param points,camera,axes,lighting,render Optional reusable settings from
+#' @param points,camera,axes,render,frame Optional reusable settings from
 #'   \code{\link{point_style}()}, \code{\link{camera_view}()},
-#'   \code{\link{axis_style}()}, \code{\link{eye_dome}()}, and
-#'   \code{\link{render_options}()}, respectively. NULL uses the defaults.
-#' @param guide An optional \code{\link{color_guide}()} for the point colours.
+#'   \code{\link{axis_style}()}, \code{\link{render_options}()}, and
+#'   \code{\link{plot_frame}()}, respectively. NULL uses the defaults.
 #' @param facets Optional \code{\link{facet_by}()} settings to split the
 #'   cloud into panels with a shared frame, camera, and colour scale.
 #'   Automatic limits are calculated from the full cloud before splitting.
-#' @param ... Optional arguments, supplied by name:
-#'   \describe{
-#'     \item{\code{center}}{The centre of the square plot frame, as an
-#'       \code{X, Y} pair in the input coordinate system. Defaults to the
-#'       midpoint of the input's XY bounds.}
-#'     \item{\code{plot_width}}{The side length of the square plot frame, in
-#'       metres. By default, the smallest square around \code{center} that
-#'       encloses the cloud is padded on each side by 5\% of its width. If
-#'       all XY coordinates are at the centre, the default width is 1 m.}
-#'     \item{\code{zlim}}{The lower and upper bounds of the vertical frame, in
-#'       metres. Defaults to the cloud's height range with 5\% of its span
-#'       added at each end. For a constant height, the margin is 5\% of the
-#'       enclosing square's unpadded width (using at least 1 m as the
-#'       reference width).}
-#'     \item{\code{file}}{A PNG path in an existing directory. An existing
-#'       file at that path is overwritten. When supplied, the figure is saved
-#'       at its native size and is not automatically displayed. Each panel
-#'       fits the projected frame and axis labels with a small margin, so the
-#'       PNG can be landscape or portrait. Facet panels share the same
-#'       dimensions.}
-#'   }
 #'
-#' @return A \pkg{grid} grob containing the rendered point cloud and plot
-#'   frame, returned invisibly when \code{file} is supplied. At the console,
-#'   an unassigned result is automatically printed to the active graphics
-#'   device. Assign the result to keep it without drawing; use
-#'   \code{print()} to display it on a new page or \code{grid::grid.draw()}
-#'   to draw it on the current page. Resizing for composition scales the
-#'   rasterized point layer along with the panel.
+#' @return A \pkg{grid} grob of class \code{"lidRviz_plot"} containing the
+#'   rendered point cloud and plot frame. At the console, an unassigned result
+#'   is automatically printed to the active graphics device. Assign the result
+#'   to keep it without drawing; use \code{print()} to display it on a new page,
+#'   \code{grid::grid.draw()} to draw it on the current page, or
+#'   \code{\link{save_lidar_png}()} to save it at its native pixel size.
+#'   Resizing for composition scales the rasterized point layer along with the
+#'   panel.
 #'
 #' @details
 #' The function does not normalize or clip the cloud. View thinning affects
@@ -56,18 +35,20 @@
 #' from the full input, even when thinning. To inspect or reuse the selected
 #' rows with an explicit grid size, use \code{\link{thin_lidar_view}}.
 #' The frame must enclose all supplied points. Explicit \code{plot_width} and
-#' \code{zlim} values are used without padding. The horizontal axes show distances
-#' within the plot frame rather than absolute coordinates. For comparisons,
-#' supply the same \code{center}, \code{plot_width}, \code{zlim}, and
+#' \code{zlim} values in \code{\link{plot_frame}()} are used without padding.
+#' The horizontal axes show distances within the plot frame rather than
+#' absolute coordinates. For comparisons, supply the same
+#' \code{plot_frame(center = ..., plot_width = ..., zlim = ...)} and
 #' \code{point_style(color_range = ...)} (or a shared named palette for
-#' categorical colours), and keep the camera and resolution fixed.
-#' Missing values, non-finite
-#' numeric values, and empty category labels are coloured grey. The
-#' renderer is intended for plot-scale point clouds.
+#' categorical colours), and keep the camera and render options fixed.
+#' Missing values, non-finite numeric values, and empty category labels are
+#' coloured grey. The renderer is intended for plot-scale point clouds.
 #'
-#' For other export formats, pass a saved grob explicitly as the \code{plot}
-#' argument to \code{ggplot2::ggsave()}, if installed. In vector formats
-#' such as PDF and SVG, the point layer remains rasterized.
+#' Use \code{\link{save_lidar_png}()} to export a native-size PNG without
+#' rescaling the point layer. For custom dimensions or other export formats,
+#' pass a saved grob explicitly as the \code{plot} argument to
+#' \code{ggplot2::ggsave()}, if installed. In vector formats such as PDF and
+#' SVG, the point layer remains rasterized.
 #'
 #' @examples
 #' cloud <- data.frame(
@@ -84,51 +65,46 @@
 #' )
 #' comparison <- plot_lidar(
 #'   data = cloud, render = preview_render,
-#'   points = point_style(size_px = 4),
+#'   points = point_style(size_px = 4, guide = color_guide(title = "Height (m)")),
 #'   axes = axis_style(z_label = "Height (m)"),
-#'   guide = color_guide(title = "Height (m)"),
 #'   facets = facet_by("tree_id", ncol = 2)
 #' )
 #' @export
-plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL, lighting = NULL,
-                       render = NULL, guide = NULL, facets = NULL, ...) {
-  optional <- cloud_optional_args(list(...), c("center", "plot_width", "zlim", "file"))
+plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,
+                       render = NULL, facets = NULL, frame = NULL) {
   data <- cloud_data(data)
   bounds <- cloud_coordinate_bounds(data)
   check_cloud_component(points, "point_style", "points")
   check_cloud_component(axes, "axis_style", "axes")
-  check_cloud_component(lighting, "eye_dome", "lighting")
   check_cloud_component(render, "render_options", "render")
-  check_cloud_component(guide, "color_guide", "guide")
   check_cloud_component(facets, "facet_by", "facets")
+  check_cloud_component(frame, "plot_frame", "frame")
   point_options <- merge_cloud_component(
     list(point_px = 5L, color_by = "Z", color_mode = "auto",
-         color_range = NULL, palette = NULL), points
+         color_range = NULL, palette = NULL, guide = NULL), points
   )
   camera_options <- cloud_camera_options(camera)
-  light_options <- merge_cloud_component(list(edl_strength = 18), lighting)
   if (is.null(render)) render <- render_options()
   resolution <- render$resolution
   view_thinning <- render$view_thinning
+  edl_strength <- render$edl_strength
   mode <- match.arg(point_options$color_mode, c("auto", "continuous", "categorical"))
-  file <- cloud_png_path(optional$file)
   check_cloud_number(point_options$point_px, "size_px", 1, 8, whole = TRUE)
-  check_cloud_number(light_options$edl_strength, "strength", 0, 500)
 
-  settings <- cloud_frame_settings(data, optional$center, optional$plot_width, optional$zlim,
+  settings <- cloud_frame_settings(data, frame$center, frame$plot_width, frame$zlim,
                                    axes, bounds)
   groups <- cloud_panel_groups(data, facets)
   scale <- cloud_color_scale(data, point_options$color_by, mode, point_options$color_range,
-                             point_options$palette, optional$zlim, bounds$Z)
-  legend <- if (!is.null(guide)) cloud_guide_grob(scale, guide)
+                             point_options$palette, frame$zlim, bounds$Z)
+  legend <- if (!is.null(point_options$guide)) cloud_guide_grob(scale, point_options$guide)
   geometry <- cloud_camera_frame(settings, camera_options)
-  frame <- geometry$frame
-  radius <- frame$side * point_options$point_px / (2 * resolution)
+  frame_geom <- geometry$frame
+  radius <- frame_geom$side * point_options$point_px / (2 * resolution)
   bins <- min(resolution, ceiling(2.5 * resolution / point_options$point_px))
-  panes <- plot_panes_grob(settings, frame$project)
-  axes <- plot_axes_grob(settings, frame$project)
+  panes <- plot_panes_grob(settings, frame_geom$project)
+  axes_grob <- plot_axes_grob(settings, frame_geom$project)
   dpi <- 120 * resolution / 900
-  fit <- cloud_panel_fit(frame$project(plot_box_corners(settings)), axes, resolution, dpi)
+  fit <- cloud_panel_fit(frame_geom$project(plot_box_corners(settings)), axes_grob, resolution, dpi)
   panel <- function(rows) {
     count <- if (is.null(rows)) nrow(data) else length(rows)
     if (isTRUE(view_thinning) || (identical(view_thinning, "auto") && count > 500000L)) {
@@ -137,18 +113,16 @@ plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL, lighting
     positions <- local_cloud_points(data, settings$center, settings$zlim, rows)
     values <- data[[scale$column]]
     colors <- cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
-    layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame,
-                                resolution, light_options$edl_strength)
-    cloud_panel_grob(layer, panes, axes, fit)
+    layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame_geom,
+                                resolution, edl_strength)
+    cloud_panel_grob(layer, panes, axes_grob, fit)
   }
   panels <- lapply(if (is.null(groups)) list(NULL) else groups, panel)
   layout <- cloud_figure_layout(groups, facets, legend)
   figure <- cloud_figure_grob(panels, layout, legend)
+  attr(figure, "lidRviz_export") <- list(panels = panels, layout = layout,
+                                         legend = legend, dpi = dpi)
   class(figure) <- c("lidRviz_plot", class(figure))
-  if (!is.null(file)) {
-    save_cloud_png(panels, file, layout, legend, dpi)
-    return(invisible(figure))
-  }
   figure
 }
 
@@ -157,15 +131,6 @@ print.lidRviz_plot <- function(x, ...) {
   grid::grid.newpage()
   grid::grid.draw(x)
   invisible(x)
-}
-
-cloud_optional_args <- function(args, allowed) {
-  supplied <- names(args)
-  if (length(args) && (is.null(supplied) || any(!supplied %in% allowed) || anyDuplicated(supplied))) {
-    stop(sprintf("`...` only accepts %s, each supplied by name at most once.",
-                 paste(sprintf("`%s`", allowed), collapse = ", ")), call. = FALSE)
-  }
-  args
 }
 
 cloud_frame_settings <- function(data, center, plot_width, zlim, axes,

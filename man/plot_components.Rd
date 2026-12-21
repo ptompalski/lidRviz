@@ -4,24 +4,25 @@
 \alias{plot_components}
 \alias{point_style}
 \alias{camera_view}
-\alias{eye_dome}
 \alias{render_options}
+\alias{plot_frame}
 \alias{axis_style}
-\title{Reusable point, camera, lighting, axis, and rendering settings}
+\title{Reusable point, camera, axis, frame, and rendering settings}
 \usage{
 point_style(
   size_px = NULL,
   color_by = NULL,
   color_mode = NULL,
   color_range = NULL,
-  palette = NULL
+  palette = NULL,
+  guide = NULL
 )
 
 camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
-eye_dome(strength = NULL)
+render_options(resolution = 900L, view_thinning = "auto", edl_strength = 18)
 
-render_options(resolution = 900L, view_thinning = "auto")
+plot_frame(center = NULL, plot_width = NULL, zlim = NULL)
 
 axis_style(
   x_breaks = NULL,
@@ -65,6 +66,9 @@ needs at least one colour per observed category, assigned in sorted
 order (factor level order for factors). Use names matching category
 values to keep colours consistent across clouds.}
 
+\item{guide}{An optional \code{\link{color_guide}()} for the point colours.
+NULL omits the guide.}
+
 \item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
 Defaults to 151.}
 
@@ -78,18 +82,32 @@ or \code{"orthographic"}. NULL leaves the default unchanged.}
 exaggerate perspective. NULL keeps the default mild view (about 14.25
 degrees). Do not supply \code{fov} for an orthographic camera.}
 
-\item{strength}{Eye-Dome Lighting strength, from 0 (off) to 500.
-Defaults to 18.}
-
 \item{resolution}{Reference side length in pixels for rendering each panel,
 a whole number from 128 to 1200. Auto-fitting sets the final panel
 dimensions without changing the point diameter. Facet labels and the
-guide take additional space in the PNG.}
+guide take additional space in exported PNGs.}
 
 \item{view_thinning}{\code{"auto"} (default) thins panels with more than
 500,000 input points. \code{TRUE} always thins and \code{FALSE} never
 thins. Each panel keeps the nearest point per screen-space cell, using
 a finer grid for smaller points or higher panel resolutions.}
+
+\item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.
+Defaults to 18.}
+
+\item{center}{The centre of the square plot frame, as an \code{X, Y} pair
+in the input coordinate system. Defaults to the midpoint of the input's
+XY bounds.}
+
+\item{plot_width}{The side length of the square plot frame, in metres. By
+default, the smallest square around \code{center} that encloses the cloud
+is padded on each side by 5\% of its width. If all XY coordinates are at
+the centre, the default width is 1 m.}
+
+\item{zlim}{The lower and upper bounds of the vertical frame, in metres.
+Defaults to the cloud's height range with 5\% of its span added at each
+end. For a constant height, the margin is 5\% of the enclosing square's
+unpadded width (using at least 1 m as the reference width).}
 
 \item{x_breaks, y_breaks, z_breaks}{Numeric tick positions in metres. NULL uses
 automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
@@ -109,9 +127,10 @@ and grid lines are unaffected.}
 }
 \value{
 A settings object for the corresponding argument to
-  \code{\link{plot_lidar}}.
+  \code{\link{plot_lidar}} (and \code{\link{thin_lidar_view}} for
+  \code{camera_view} and \code{plot_frame}).
 }
 \description{
 Pass these components to \code{\link{plot_lidar}} to reuse settings across
-figures. Omitted point, camera, and lighting settings use the plot defaults.
+figures. Omitted point, camera, and frame settings use the plot defaults.
 }

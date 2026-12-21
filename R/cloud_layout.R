@@ -168,11 +168,49 @@ cloud_facet_grob <- function(panels, layout) {
   )
 }
 
+#' Save a rendered LiDAR plot as a native-size PNG
+#'
+#' Write a \code{\link{plot_lidar}()} figure to a PNG file at its native pixel
+#' resolution, fitting the projected frame, axis labels, facet strips, and
+#' colour guide with a small margin. Because the point raster is written at 1:1
+#' pixels without rescaling, point diameters stay exact.
+#'
+#' @param plot A plot object returned by \code{\link{plot_lidar}()}.
+#' @param file A PNG path in an existing directory. An existing file at that
+#'   path is overwritten.
+#'
+#' @return The expanded output file path, invisibly.
+#'
+#' @details
+#' Each panel fits the projected frame and axis labels with a small margin, so
+#' the exported PNG can be landscape or portrait. Facet panels share the same
+#' dimensions.
+#'
+#' For custom dimensions or other export formats, pass the plot explicitly as
+#' the \code{plot} argument to \code{ggplot2::ggsave()}, if installed, or draw
+#' it on a graphics device with \code{grid::grid.draw()}.
+#'
+#' @examples
+#' cloud <- data.frame(X = c(0, 1, 2), Y = c(0, 1, 0), Z = c(0, 3, 6))
+#' p <- plot_lidar(cloud, render = render_options(resolution = 128))
+#' out <- tempfile(fileext = ".png")
+#' save_lidar_png(p, out)
+#' unlink(out)
+#' @export
+save_lidar_png <- function(plot, file) {
+  export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
+  if (is.null(export)) {
+    stop("`plot` must be a plot object returned by `plot_lidar()`.", call. = FALSE)
+  }
+  file <- cloud_png_path(file)
+  save_cloud_png(export$panels, file, export$layout, export$legend, export$dpi)
+  invisible(file)
+}
+
 cloud_png_path <- function(file) {
-  if (is.null(file)) return(NULL)
   if (!is.character(file) || length(file) != 1L || is.na(file) ||
       !grepl("\\.png$", file, ignore.case = TRUE)) {
-    stop("`file` must be a single PNG path or NULL.", call. = FALSE)
+    stop("`file` must be a single PNG path.", call. = FALSE)
   }
   file <- path.expand(file)
   if (!dir.exists(dirname(file)) || dir.exists(file)) {

@@ -4,7 +4,13 @@
 \alias{thin_lidar_view}
 \title{Thin a point cloud for one camera view}
 \usage{
-thin_lidar_view(data, camera = NULL, resolution = 900L, bins = resolution, ...)
+thin_lidar_view(
+  data,
+  camera = NULL,
+  resolution = 900L,
+  bins = resolution,
+  frame = NULL
+)
 }
 \arguments{
 \item{data}{A lidR LAS or a data frame with finite \code{X}, \code{Y}, and
@@ -20,14 +26,14 @@ default \code{plot_lidar()} camera.}
 Defaults to one cell per output pixel. Use a smaller value for coarser
 thinning at the same output resolution.}
 
-\item{...}{Optional named \code{center}, \code{plot_width}, and \code{zlim}
-as in \code{\link{plot_lidar}}. Omitted settings are calculated from the
-full input, before thinning.}
+\item{frame}{Optional \code{\link{plot_frame}()} settings (\code{center},
+\code{plot_width}, and \code{zlim}) as in \code{\link{plot_lidar}}.
+Omitted settings are calculated from the full input, before thinning.}
 }
 \value{
 A named list of arguments for \code{\link{plot_lidar}}, including
   \code{data} (the selected rows, in input order, with all point attributes)
-  and the camera, frame, and default height colour range from the full
+  and the camera, \code{frame}, and default height colour range from the full
   input. LAS input remains a LAS. The \code{points} component carries the
   colour range, and the \code{render} component disables further thinning.
 }

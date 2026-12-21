@@ -9,11 +9,9 @@ plot_lidar(
   points = NULL,
   camera = NULL,
   axes = NULL,
-  lighting = NULL,
   render = NULL,
-  guide = NULL,
   facets = NULL,
-  ...
+  frame = NULL
 )
 }
 \arguments{
@@ -22,47 +20,24 @@ columns \code{X}, \code{Y}, and \code{Z}. Coordinates must be in metres
 and \code{Z} must already be height above ground. Other columns can be
 used to colour points without changing their positions.}
 
-\item{points, camera, axes, lighting, render}{Optional reusable settings from
+\item{points, camera, axes, render, frame}{Optional reusable settings from
 \code{\link{point_style}()}, \code{\link{camera_view}()},
-\code{\link{axis_style}()}, \code{\link{eye_dome}()}, and
-\code{\link{render_options}()}, respectively. NULL uses the defaults.}
-
-\item{guide}{An optional \code{\link{color_guide}()} for the point colours.}
+\code{\link{axis_style}()}, \code{\link{render_options}()}, and
+\code{\link{plot_frame}()}, respectively. NULL uses the defaults.}
 
 \item{facets}{Optional \code{\link{facet_by}()} settings to split the
 cloud into panels with a shared frame, camera, and colour scale.
 Automatic limits are calculated from the full cloud before splitting.}
-
-\item{...}{Optional arguments, supplied by name:
-\describe{
-  \item{\code{center}}{The centre of the square plot frame, as an
-    \code{X, Y} pair in the input coordinate system. Defaults to the
-    midpoint of the input's XY bounds.}
-  \item{\code{plot_width}}{The side length of the square plot frame, in
-    metres. By default, the smallest square around \code{center} that
-    encloses the cloud is padded on each side by 5\% of its width. If
-    all XY coordinates are at the centre, the default width is 1 m.}
-  \item{\code{zlim}}{The lower and upper bounds of the vertical frame, in
-    metres. Defaults to the cloud's height range with 5\% of its span
-    added at each end. For a constant height, the margin is 5\% of the
-    enclosing square's unpadded width (using at least 1 m as the
-    reference width).}
-  \item{\code{file}}{A PNG path in an existing directory. An existing
-    file at that path is overwritten. When supplied, the figure is saved
-    at its native size and is not automatically displayed. Each panel
-    fits the projected frame and axis labels with a small margin, so the
-    PNG can be landscape or portrait. Facet panels share the same
-    dimensions.}
-}}
 }
 \value{
-A \pkg{grid} grob containing the rendered point cloud and plot
-  frame, returned invisibly when \code{file} is supplied. At the console,
-  an unassigned result is automatically printed to the active graphics
-  device. Assign the result to keep it without drawing; use
-  \code{print()} to display it on a new page or \code{grid::grid.draw()}
-  to draw it on the current page. Resizing for composition scales the
-  rasterized point layer along with the panel.
+A \pkg{grid} grob of class \code{"lidRviz_plot"} containing the
+  rendered point cloud and plot frame. At the console, an unassigned result
+  is automatically printed to the active graphics device. Assign the result
+  to keep it without drawing; use \code{print()} to display it on a new page,
+  \code{grid::grid.draw()} to draw it on the current page, or
+  \code{\link{save_lidar_png}()} to save it at its native pixel size.
+  Resizing for composition scales the rasterized point layer along with the
+  panel.
 }
 \description{
 Render a static point cloud with numeric axis ticks in metres and a mild
@@ -79,18 +54,20 @@ cover slightly different pixels. The frame and colour scale are derived
 from the full input, even when thinning. To inspect or reuse the selected
 rows with an explicit grid size, use \code{\link{thin_lidar_view}}.
 The frame must enclose all supplied points. Explicit \code{plot_width} and
-\code{zlim} values are used without padding. The horizontal axes show distances
-within the plot frame rather than absolute coordinates. For comparisons,
-supply the same \code{center}, \code{plot_width}, \code{zlim}, and
+\code{zlim} values in \code{\link{plot_frame}()} are used without padding.
+The horizontal axes show distances within the plot frame rather than
+absolute coordinates. For comparisons, supply the same
+\code{plot_frame(center = ..., plot_width = ..., zlim = ...)} and
 \code{point_style(color_range = ...)} (or a shared named palette for
-categorical colours), and keep the camera and resolution fixed.
-Missing values, non-finite
-numeric values, and empty category labels are coloured grey. The
-renderer is intended for plot-scale point clouds.
+categorical colours), and keep the camera and render options fixed.
+Missing values, non-finite numeric values, and empty category labels are
+coloured grey. The renderer is intended for plot-scale point clouds.
 
-For other export formats, pass a saved grob explicitly as the \code{plot}
-argument to \code{ggplot2::ggsave()}, if installed. In vector formats
-such as PDF and SVG, the point layer remains rasterized.
+Use \code{\link{save_lidar_png}()} to export a native-size PNG without
+rescaling the point layer. For custom dimensions or other export formats,
+pass a saved grob explicitly as the \code{plot} argument to
+\code{ggplot2::ggsave()}, if installed. In vector formats such as PDF and
+SVG, the point layer remains rasterized.
 }
 \examples{
 cloud <- data.frame(
@@ -107,9 +84,8 @@ tree_figure <- plot_lidar(
 )
 comparison <- plot_lidar(
   data = cloud, render = preview_render,
-  points = point_style(size_px = 4),
+  points = point_style(size_px = 4, guide = color_guide(title = "Height (m)")),
   axes = axis_style(z_label = "Height (m)"),
-  guide = color_guide(title = "Height (m)"),
   facets = facet_by("tree_id", ncol = 2)
 )
 }
