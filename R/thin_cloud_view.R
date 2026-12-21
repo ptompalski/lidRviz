@@ -3,22 +3,22 @@
 #' Project point centres into a square grid and keep the nearest point in each
 #' occupied cell. Use this standalone step to inspect or reuse the selection,
 #' or configure \code{view_thinning} in \code{\link{render_options}} to thin
-#' while plotting with \code{\link{plot_lidar}}.
+#' while plotting with \code{\link{plot_cloud}}.
 #'
 #' @param data A lidR LAS or a data frame with finite \code{X}, \code{Y}, and
 #'   \code{Z} coordinates in metres.
 #' @param camera Camera settings from \code{\link{camera_view}}. NULL uses the
-#'   default \code{plot_lidar()} camera.
+#'   default \code{plot_cloud()} camera.
 #' @param panel_px Panel raster size in pixels for the resulting plot, as in
 #'   \code{\link{render_options}}.
 #' @param bins Number of thinning cells per image dimension (1 to 3000).
 #'   Defaults to one cell per output pixel. Use a smaller value for coarser
 #'   thinning at the same \code{panel_px}.
 #' @param frame Optional \code{\link{plot_frame}()} settings (\code{center},
-#'   \code{plot_width}, and \code{zlim}) as in \code{\link{plot_lidar}}.
+#'   \code{plot_width}, and \code{zlim}) as in \code{\link{plot_cloud}}.
 #'   Omitted settings are calculated from the full input, before thinning.
 #'
-#' @return A named list of arguments for \code{\link{plot_lidar}}, including
+#' @return A named list of arguments for \code{\link{plot_cloud}}, including
 #'   \code{data} (the selected rows, in input order, with all point attributes)
 #'   and the camera, \code{frame}, and default height colour range from the full
 #'   input. LAS input remains a LAS. The \code{points} component carries the
@@ -37,11 +37,11 @@
 #' @examplesIf requireNamespace("lidR", quietly = TRUE)
 #' las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
 #' cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
-#' preview <- thin_lidar_view(cloud, panel_px = 128)
-#' do.call(plot_lidar, preview)
+#' preview <- thin_cloud_view(cloud, panel_px = 128)
+#' do.call(plot_cloud, preview)
 #' @useDynLib lidRviz, .registration = TRUE
 #' @export
-thin_lidar_view <- function(data, camera = NULL, panel_px = 900L, bins = panel_px,
+thin_cloud_view <- function(data, camera = NULL, panel_px = 900L, bins = panel_px,
                             frame = NULL) {
   xyz <- cloud_data(data)
   options <- cloud_camera_options(camera)

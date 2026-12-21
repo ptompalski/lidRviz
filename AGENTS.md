@@ -2,13 +2,13 @@
 
 ## Project context
 
-`lidRviz` is an R package for creating reproducible, publication-quality figures from forestry LiDAR point clouds. The current scope is static, plot-scale rendering without an interactive viewer. `plot_lidar(data, ...)` accepts a `lidR` LAS object or a data frame with finite `X`, `Y`, and `Z` columns in metres. `Z` must already be height above ground. View thinning can reduce dense panels at render time without modifying the input. The function returns a `grid` grob that can be drawn directly or exported with `plot_save()`.
+`lidRviz` is an R package for creating reproducible, publication-quality figures from forestry LiDAR point clouds. The current scope is static, plot-scale rendering without an interactive viewer. `plot_cloud(data, ...)` accepts a `lidR` LAS object or a data frame with finite `X`, `Y`, and `Z` columns in metres. `Z` must already be height above ground. View thinning can reduce dense panels at render time without modifying the input. The function returns a `grid` grob that can be drawn directly or exported with `save_plot()`.
 
 Point style (including colour guides), camera, axes, render options (including Eye-Dome Lighting), facets, and spatial frames have reusable settings. Facets are for comparing subsets of one input: they share the spatial frame, camera, and colour scale. Compose separate grobs when panels need different colour attributes or scales. The current 3D renderer is independent of ggplot2.
 
 ## Repository map
 
-- `R/plot_lidar.R` is the public entry point and coordinates rendering; `R/plot_components.R` defines reusable settings.
+- `R/plot_cloud.R` is the public entry point and coordinates rendering; `R/plot_components.R` defines reusable settings.
 - `R/cloud_geometry.R`, `R/plot_perspective.R`, and `R/plot_axes.R` handle projection and the metre frame. `R/point_disks.R` rasterizes points with `rayvertex`; `R/depth_shading.R` applies Eye-Dome Lighting to the point layer, not to the axes or background.
 - `R/point_colors.R`, `R/color_guide.R`, and `R/cloud_layout.R` handle colour mapping, matching guides, panel layout, and PNG export with `ragg`.
 - `tests/testthat/` holds regression tests. `README.md` shows the supported API. `scripts/` and `docs/` record renderer experiments; `instructions.md` is the original exploration brief, not the current package specification.

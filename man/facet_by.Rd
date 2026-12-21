@@ -16,7 +16,7 @@ square arrangement.}
 }
 \value{
 A settings object for the \code{facets} argument of
-  \code{\link{plot_lidar}}.
+  \code{\link{plot_cloud}}.
 }
 \description{
 Each observed value of an attribute gets a panel. Frame bounds and colour

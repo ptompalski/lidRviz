@@ -8,8 +8,7 @@ render_view_thinning_schematic <- function(file) {
   cloud <- las@data[abs(xy[, 1L]) <= 22 & abs(xy[, 2L]) <= 20, ]
 
   settings <- lidRviz:::cloud_frame_settings(cloud, NULL, NULL, NULL, NULL)
-  camera <- as.list(formals(lidRviz::plot_lidar))[c("azimuth", "elevation")]
-  camera$projection <- "perspective"
+  camera <- lidRviz:::cloud_camera_options(NULL)
   geometry <- lidRviz:::cloud_camera_frame(settings, camera)
   local <- lidRviz:::local_cloud_points(cloud, settings$center, settings$zlim)
   uv <- geometry$frame$project(local)

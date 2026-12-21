@@ -22,7 +22,7 @@ library(lidRviz)
 
 Start with a height-normalized point cloud, for example a LAS object
 loaded with `lidR::readLAS()`. Install `lidR` if needed
-(`install.packages("lidR")`). By default, `plot_lidar()` fits the plot
+(`install.packages("lidR")`). By default, `plot_cloud()` fits the plot
 frame to the supplied points.
 
 Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan by McGlade
@@ -33,15 +33,15 @@ intensity (`Intensity`).
 
 ``` r
 # Height above ground (default)
-height <- plot_lidar(pointcloud)
+height <- plot_cloud(pointcloud)
 
 # Tree ID
-trees <- plot_lidar(
+trees <- plot_cloud(
   pointcloud, points = point_style(color_by = "treeID", color_mode = "categorical")
 )
 
 # Intensity
-intensity <- plot_lidar(
+intensity <- plot_cloud(
   pointcloud,
   points = point_style(color_by = "Intensity",
                        palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
@@ -52,7 +52,7 @@ Use `point_style()` for point size, colours, and colour guides,
 `camera_view()` for the view, `axis_style()` for axes, `plot_frame()`
 for explicit spatial bounds, and `render_options()` for panel raster
 size (`panel_px`), view thinning, and Eye-Dome Lighting. Use
-`plot_save()` to export figures to PNG, JPEG, TIFF, PDF, or SVG.
+`save_plot()` to export figures to PNG, JPEG, TIFF, PDF, or SVG.
 `panel_px` sets the point raster size per panel, not an explicit export
 width or height.
 
@@ -88,8 +88,8 @@ background.
 ![](docs/plot-cloud-edl.png)
 
 ``` r
-without_edl <- plot_lidar(pointcloud, render = render_options(edl_strength = 0))
-with_edl <- plot_lidar(pointcloud, render = render_options(edl_strength = 18))
+without_edl <- plot_cloud(pointcloud, render = render_options(edl_strength = 0))
+with_edl <- plot_cloud(pointcloud, render = render_options(edl_strength = 18))
 ```
 
 ### Different point cloud types
@@ -106,7 +106,7 @@ ground](docs/plot-cloud-als-megaplot.png)
 
 ``` r
 megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
-plot_lidar(
+plot_cloud(
   megaplot,
   points = point_style(size_px = 3, color_range = c(0, 30)),
   render = render_options(panel_px = 800)
@@ -126,14 +126,14 @@ tls <- lidR::readLAS("3dtrees_1389_6523_point-cloud-with-predictions.laz")
 ids <- tls$PredInstance
 tree_palette <- rep(grDevices::hcl.colors(5, "Dark 3"),
                     length.out = length(unique(ids[is.finite(ids)])))
-plot_lidar(
+plot_cloud(
   tls,
   points = point_style(size_px = 2, color_by = "PredInstance",
                        color_mode = "categorical", palette = tree_palette),
   render = render_options(view_thinning = TRUE)
 )
 singletree <- lidR::filter_poi(tls, PredInstance == 96)
-tree_view <- plot_lidar(singletree, points = point_style(size_px = 2))
+tree_view <- plot_cloud(singletree, points = point_style(size_px = 2))
 ```
 
 ### Cross-sections
@@ -145,7 +145,7 @@ UAV laser scan data from [3Dtrees dataset
 assigned colour; points without a tree ID stay grey.
 
 ``` r
-plot_lidar(
+plot_cloud(
   transect,
   points = point_style(
     size_px = 2, color_by = "treeID", color_mode = "categorical",
@@ -164,12 +164,12 @@ assigned colours for tree IDs](docs/plot-cloud-transect.png)
 ## View thinning for faster plotting
 
 Point clouds, especially dense or large datasets, can be slow to plot.
-To speed up plotting, `plot_lidar()` can thin the view to reduce the
+To speed up plotting, `plot_cloud()` can thin the view to reduce the
 number of points rendered.
 
 View thinning divides the camera view into small cells and keeps only
 the nearest point in each occupied cell. This makes even very dense
-scans practical to plot. By default, `plot_lidar()` thins panels with
+scans practical to plot. By default, `plot_cloud()` thins panels with
 more than 500,000 points.
 
 ![](docs/view-thinning-schematic.png)

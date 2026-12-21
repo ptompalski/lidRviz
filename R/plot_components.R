@@ -1,6 +1,6 @@
 #' Reusable point, camera, axis, frame, and rendering settings
 #'
-#' Pass these components to \code{\link{plot_lidar}} to reuse settings across
+#' Pass these components to \code{\link{plot_cloud}} to reuse settings across
 #' figures. Omitted point, camera, and frame settings use the plot defaults.
 #'
 #' @param size_px Point diameter in pixels at native size, a whole number from
@@ -51,7 +51,7 @@
 #'   point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
 #'   sets the final panel dimensions without changing the point diameter.
 #'   Increase \code{panel_px} when exporting large high-DPI figures with
-#'   \code{\link{plot_save}()}. Facet labels and the guide take additional
+#'   \code{\link{save_plot}()}. Facet labels and the guide take additional
 #'   space in exported figures.
 #' @param view_thinning \code{"auto"} (default) thins panels with more than
 #'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
@@ -69,7 +69,7 @@
 #'   end. For a constant height, the margin is 5\% of the enclosing square's
 #'   unpadded width (using at least 1 m as the reference width).
 #' @return A settings object for the corresponding argument to
-#'   \code{\link{plot_lidar}} (and \code{\link{thin_lidar_view}} for
+#'   \code{\link{plot_cloud}} (and \code{\link{thin_cloud_view}} for
 #'   \code{camera_view} and \code{plot_frame}).
 #'
 #' @name plot_components

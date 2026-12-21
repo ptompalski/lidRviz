@@ -86,7 +86,7 @@ degrees). Do not supply \code{fov} for an orthographic camera.}
 point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
 sets the final panel dimensions without changing the point diameter.
 Increase \code{panel_px} when exporting large high-DPI figures with
-\code{\link{plot_save}()}. Facet labels and the guide take additional
+\code{\link{save_plot}()}. Facet labels and the guide take additional
 space in exported figures.}
 
 \item{view_thinning}{\code{"auto"} (default) thins panels with more than
@@ -129,10 +129,10 @@ and grid lines are unaffected.}
 }
 \value{
 A settings object for the corresponding argument to
-  \code{\link{plot_lidar}} (and \code{\link{thin_lidar_view}} for
+  \code{\link{plot_cloud}} (and \code{\link{thin_cloud_view}} for
   \code{camera_view} and \code{plot_frame}).
 }
 \description{
-Pass these components to \code{\link{plot_lidar}} to reuse settings across
+Pass these components to \code{\link{plot_cloud}} to reuse settings across
 figures. Omitted point, camera, and frame settings use the plot defaults.
 }

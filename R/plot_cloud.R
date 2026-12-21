@@ -24,7 +24,7 @@
 #'   is automatically printed to the active graphics device. Assign the result
 #'   to keep it without drawing; use \code{print()} to display it on a new page,
 #'   \code{grid::grid.draw()} to draw it on the current page, or
-#'   \code{\link{plot_save}()} to export it to PNG, JPEG, TIFF, PDF, or SVG.
+#'   \code{\link{save_plot}()} to export it to PNG, JPEG, TIFF, PDF, or SVG.
 #'   Resizing for composition scales the rasterized point layer along with the
 #'   panel.
 #'
@@ -33,7 +33,7 @@
 #' only rendering and is an approximation: points in the same cell may
 #' cover slightly different pixels. The frame and colour scale are derived
 #' from the full input, even when thinning. To inspect or reuse the selected
-#' rows with an explicit grid size, use \code{\link{thin_lidar_view}}.
+#' rows with an explicit grid size, use \code{\link{thin_cloud_view}}.
 #' The frame must enclose all supplied points. Explicit \code{plot_width} and
 #' \code{zlim} values in \code{\link{plot_frame}()} are used without padding.
 #' The horizontal axes show distances within the plot frame rather than
@@ -44,7 +44,7 @@
 #' Missing values, non-finite numeric values, and empty category labels are
 #' coloured grey. The renderer is intended for plot-scale point clouds.
 #'
-#' Use \code{\link{plot_save}()} to export figures at their native pixel size
+#' Use \code{\link{save_plot}()} to export figures at their native pixel size
 #' or at explicit physical dimensions and DPI. You can also pass a saved grob
 #' as the \code{plot} argument to \code{ggplot2::ggsave()}, if installed. In
 #' vector formats such as PDF and SVG, the point layer remains rasterized.
@@ -53,20 +53,20 @@
 #' las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
 #' cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
 #' preview_render <- render_options(panel_px = 200)
-#' plot_lidar(data = cloud, render = preview_render)
-#' tree_figure <- plot_lidar(
+#' plot_cloud(data = cloud, render = preview_render)
+#' tree_figure <- plot_cloud(
 #'   cloud,
 #'   points = point_style(color_by = "treeID", color_mode = "categorical"),
 #'   render = preview_render
 #' )
-#' comparison <- plot_lidar(
+#' comparison <- plot_cloud(
 #'   data = cloud, render = preview_render,
 #'   points = point_style(size_px = 4, guide = color_guide(title = "Height (m)")),
 #'   axes = axis_style(z_label = "Height (m)"),
 #'   facets = facet_by("Classification", ncol = 2)
 #' )
 #' @export
-plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,
+plot_cloud <- function(data, points = NULL, camera = NULL, axes = NULL,
                        render = NULL, facets = NULL, frame = NULL) {
   data <- cloud_data(data)
   bounds <- cloud_coordinate_bounds(data)

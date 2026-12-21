@@ -7,7 +7,7 @@ test_that("view thinning matches the nearest projected centres for both cameras"
   for (projection in c("perspective", "orthographic")) {
     camera <- camera_view(azimuth = 125, elevation = 43, projection = projection,
                           fov = if (projection == "perspective") 35)
-    result <- thin_lidar_view(cloud, camera = camera, bins = bins)
+    result <- thin_cloud_view(cloud, camera = camera, bins = bins)
     settings <- cloud_frame_settings(cloud, NULL, NULL, NULL, NULL)
     geometry <- cloud_camera_frame(settings, camera)
     position <- local_cloud_points(cloud, settings$center, settings$zlim)
@@ -26,22 +26,22 @@ test_that("view thinning matches the nearest projected centres for both cameras"
 test_that("thinned plot arguments preserve the original frame and default height colours", {
   cloud <- data.frame(X = c(-5, 5, 5), Y = c(3, 3, 3), Z = c(0, 20, 20),
                       id = c("back", "front", "later tie"))
-  preview <- thin_lidar_view(cloud, panel_px = 128, bins = 1)
+  preview <- thin_cloud_view(cloud, panel_px = 128, bins = 1)
 
   expect_identical(preview$data, cloud[2, ])
   expect_s3_class(preview$frame, "plot_frame")
   expect_equal(preview$frame$center, c(0, 3))
   expect_equal(preview$frame$plot_width, 11)
   expect_equal(preview$frame$zlim, c(-1, 21))
-  shifted <- thin_lidar_view(cloud, frame = plot_frame(center = c(1, 3)),
+  shifted <- thin_cloud_view(cloud, frame = plot_frame(center = c(1, 3)),
                              panel_px = 128, bins = 1)
   expect_equal(shifted$frame$center, c(1, 3))
   expect_equal(shifted$frame$plot_width, 13.2)
-  full <- plot_lidar(cloud[c(1, 2), ], render = render_options(panel_px = 128),
+  full <- plot_cloud(cloud[c(1, 2), ], render = render_options(panel_px = 128),
                      points = point_style(guide = color_guide()))
   preview$points <- point_style(color_range = preview$points$color_range,
                                 guide = color_guide())
-  thinned <- do.call(plot_lidar, preview)
+  thinned <- do.call(plot_cloud, preview)
   expect_s3_class(thinned, "lidRviz_plot")
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
@@ -57,7 +57,7 @@ test_that("view thinning keeps LAS attributes and updates the point count", {
   cloud <- data.frame(X = c(-5, 5), Y = c(3, 3), Z = c(0, 20),
                       Intensity = c(11L, 27L))
   las <- suppressMessages(lidR::LAS(cloud))
-  preview <- thin_lidar_view(las, bins = 1)
+  preview <- thin_cloud_view(las, bins = 1)
 
   expect_s4_class(preview$data, "LAS")
   expect_equal(lidR::npoints(preview$data), 1)
@@ -67,11 +67,11 @@ test_that("view thinning keeps LAS attributes and updates the point count", {
 
 test_that("invalid inputs do not reach the native thinning pass", {
   cloud <- data.frame(X = c(-5, 5), Y = c(3L, 3L), Z = c(0, 20))
-  expect_error(thin_lidar_view(cloud[-3]), "unique X, Y, and Z")
-  expect_error(thin_lidar_view(transform(cloud, Y = c(3L, NA_integer_))), "finite numeric")
-  expect_error(thin_lidar_view(transform(cloud, Z = c(0, Inf))), "finite numeric")
-  expect_error(thin_lidar_view(cloud, bins = 1.5), "`bins` must be a whole number")
-  expect_error(thin_lidar_view(cloud, frame = plot_frame(plot_width = 1)),
+  expect_error(thin_cloud_view(cloud[-3]), "unique X, Y, and Z")
+  expect_error(thin_cloud_view(transform(cloud, Y = c(3L, NA_integer_))), "finite numeric")
+  expect_error(thin_cloud_view(transform(cloud, Z = c(0, Inf))), "finite numeric")
+  expect_error(thin_cloud_view(cloud, bins = 1.5), "`bins` must be a whole number")
+  expect_error(thin_cloud_view(cloud, frame = plot_frame(plot_width = 1)),
                "exceeds the square plot frame")
-  expect_error(thin_lidar_view(cloud, frame = list(plot_width = 20)), "plot_frame")
+  expect_error(thin_cloud_view(cloud, frame = list(plot_width = 20)), "plot_frame")
 })

@@ -11,7 +11,7 @@
 #' @param ncol Maximum number of panels per row. NULL chooses a roughly
 #'   square arrangement.
 #' @return A settings object for the \code{facets} argument of
-#'   \code{\link{plot_lidar}}.
+#'   \code{\link{plot_cloud}}.
 #' @export
 facet_by <- function(by, ncol = NULL) {
   if (!is.character(by) || length(by) != 1L || is.na(by) || !nzchar(by)) {
@@ -175,12 +175,12 @@ cloud_facet_grob <- function(panels, layout) {
 
 #' Save a rendered LiDAR plot to a file
 #'
-#' Export a \code{\link{plot_lidar}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
+#' Export a \code{\link{plot_cloud}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
 #' With no explicit dimensions or \code{dpi}, raster files are written at their
 #' exact 1:1 native pixel size and vector files use the matching auto-fitted
 #' physical size in inches.
 #'
-#' @param plot A plot object returned by \code{\link{plot_lidar}()}.
+#' @param plot A plot object returned by \code{\link{plot_cloud}()}.
 #' @param file Output path in an existing directory. The format is inferred
 #'   from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
 #'   \code{.tif}, \code{.tiff}, \code{.pdf}, or \code{.svg}). An existing file
@@ -208,11 +208,11 @@ cloud_facet_grob <- function(panels, layout) {
 #' auto-fitted exports can be landscape or portrait. Facet panels share the
 #' same dimensions.
 #'
-#' Because the point cloud is rasterized during \code{\link{plot_lidar}()} at
+#' Because the point cloud is rasterized during \code{\link{plot_cloud}()} at
 #' \code{render_options(panel_px = ...)}, exporting a raster image larger than
 #' the rendered \code{panel_px} upscales the point layer while keeping axes,
 #' text, and guides sharp at the requested \code{dpi}. When noticeable
-#' upscaling occurs (more than 10\% above \code{panel_px}), \code{plot_save()}
+#' upscaling occurs (more than 10\% above \code{panel_px}), \code{save_plot()}
 #' warns with the \code{panel_px} value needed for 1:1 point sharpness. In PDF
 #' and SVG exports, axes, grid lines, labels, and guides are vector graphics
 #' while the point layer remains an embedded raster.
@@ -220,17 +220,17 @@ cloud_facet_grob <- function(panels, layout) {
 #' @examplesIf requireNamespace("lidR", quietly = TRUE)
 #' las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
 #' cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
-#' p <- plot_lidar(cloud, render = render_options(panel_px = 128))
+#' p <- plot_cloud(cloud, render = render_options(panel_px = 128))
 #' out <- tempfile(fileext = ".png")
-#' plot_save(p, out)
+#' save_plot(p, out)
 #' unlink(out)
 #' @export
-plot_save <- function(plot, file, width = NULL, height = NULL,
+save_plot <- function(plot, file, width = NULL, height = NULL,
                       units = c("in", "cm", "mm", "px"), dpi = NULL,
                       bg = "white", ...) {
   export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
   if (is.null(export)) {
-    stop("`plot` must be a plot object returned by `plot_lidar()`.", call. = FALSE)
+    stop("`plot` must be a plot object returned by `plot_cloud()`.", call. = FALSE)
   }
   target <- cloud_export_path(file)
   units <- match.arg(units)

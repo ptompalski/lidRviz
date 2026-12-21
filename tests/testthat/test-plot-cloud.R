@@ -18,14 +18,14 @@ force_cloud_grob <- function(plot) {
 
 test_that("invalid data and inconsistent framing are rejected before rendering", {
   cloud <- small_cloud()
-  expect_error(plot_lidar(data = cloud["Z"]), "`data`.*X, Y, and Z")
-  expect_error(plot_lidar(data = cloud[FALSE, ]), "`data` contains no points")
-  expect_error(plot_lidar(transform(cloud, Z = Inf)), "finite numeric")
-  expect_error(plot_lidar(cloud, frame = plot_frame(plot_width = 2)), "exceeds the square plot frame")
-  expect_error(plot_lidar(cloud, frame = plot_frame(zlim = c(0, 4))), "must contain all Z values")
-  expect_error(plot_lidar(cloud, points = point_style(color_range = c(4, 4))),
+  expect_error(plot_cloud(data = cloud["Z"]), "`data`.*X, Y, and Z")
+  expect_error(plot_cloud(data = cloud[FALSE, ]), "`data` contains no points")
+  expect_error(plot_cloud(transform(cloud, Z = Inf)), "finite numeric")
+  expect_error(plot_cloud(cloud, frame = plot_frame(plot_width = 2)), "exceeds the square plot frame")
+  expect_error(plot_cloud(cloud, frame = plot_frame(zlim = c(0, 4))), "must contain all Z values")
+  expect_error(plot_cloud(cloud, points = point_style(color_range = c(4, 4))),
                "increasing finite numeric pair")
-  expect_error(plot_lidar(cloud, frame = list(plot_width = 6)), "plot_frame")
+  expect_error(plot_cloud(cloud, frame = list(plot_width = 6)), "plot_frame")
 })
 
 test_that("component constructors validate frame, guide, and EDL settings", {
@@ -63,7 +63,7 @@ test_that("constant heights and single points still have room in the automatic f
 
 test_that("automatic frame padding does not change the height colour range", {
   draw <- function(frame = NULL) {
-    cloud_raster(plot_lidar(small_cloud(), frame = frame,
+    cloud_raster(plot_cloud(small_cloud(), frame = frame,
                             render = render_options(panel_px = 128, edl_strength = 0),
                             points = point_style(palette = c("#FF0000", "#0000FF"))))
   }
@@ -77,29 +77,29 @@ test_that("a bare plot call draws on a new page but assignment does not", {
   grid::grid.rect(name = "previous-plot")
   render <- render_options(panel_px = 128)
 
-  expect_output(withAutoprint(p <- plot_lidar(small_cloud(), render = render), echo = FALSE), NA)
+  expect_output(withAutoprint(p <- plot_cloud(small_cloud(), render = render), echo = FALSE), NA)
   expect_s3_class(p, "grob")
   expect_null(grid::grid.get("lidRviz-cloud"))
   expect_s3_class(grid::grid.get("previous-plot"), "rect")
 
-  expect_output(withAutoprint(plot_lidar(small_cloud(), render = render), echo = FALSE), NA)
+  expect_output(withAutoprint(plot_cloud(small_cloud(), render = render), echo = FALSE), NA)
   expect_s3_class(grid::grid.get("lidRviz-cloud"), "grob")
   expect_null(grid::grid.get("previous-plot"))
 })
 
-test_that("plot_save auto-fits silently, validates inputs, and preserves graphics devices", {
+test_that("save_plot auto-fits silently, validates inputs, and preserves graphics devices", {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   devices <- grDevices::dev.list()
-  p <- plot_lidar(small_cloud(), render = render_options(panel_px = 128))
-  expect_error(plot_save(grid::nullGrob(), file), "returned by `plot_lidar\\(\\)`")
-  expect_error(plot_save(p, NULL), "single file path")
-  expect_error(plot_save(p, tempfile(fileext = ".bmp")), "Unsupported file extension")
-  expect_error(plot_save(p, file, width = 0), "positive finite number")
-  expect_error(plot_save(p, file, dpi = -10), "positive finite number")
-  expect_error(plot_save(p, tempfile(fileext = ".jpg"), bg = "transparent"), "opaque")
+  p <- plot_cloud(small_cloud(), render = render_options(panel_px = 128))
+  expect_error(save_plot(grid::nullGrob(), file), "returned by `plot_cloud\\(\\)`")
+  expect_error(save_plot(p, NULL), "single file path")
+  expect_error(save_plot(p, tempfile(fileext = ".bmp")), "Unsupported file extension")
+  expect_error(save_plot(p, file, width = 0), "positive finite number")
+  expect_error(save_plot(p, file, dpi = -10), "positive finite number")
+  expect_error(save_plot(p, tempfile(fileext = ".jpg"), bg = "transparent"), "opaque")
 
-  result <- withVisible(plot_save(p, file))
+  result <- withVisible(save_plot(p, file))
   expect_identical(result$value, path.expand(file))
   expect_false(result$visible)
   expect_identical(grDevices::dev.list(), devices)
@@ -110,23 +110,23 @@ test_that("plot_save auto-fits silently, validates inputs, and preserves graphic
   expect_true(any(img[, , 1] < 0.5))
 })
 
-test_that("plot_save supports multiple formats, transparent bg, aspect sizing, and upscale warnings", {
-  p <- plot_lidar(small_cloud(), render = render_options(panel_px = 128))
+test_that("save_plot supports multiple formats, transparent bg, aspect sizing, and upscale warnings", {
+  p <- plot_cloud(small_cloud(), render = render_options(panel_px = 128))
   files <- tempfile(c("native-", "trans-", "scaled-", "jpg-", "tif-", "pdf-", "svg-"),
                     fileext = c(".png", ".png", ".png", ".jpg", ".tiff", ".pdf", ".svg"))
   on.exit(unlink(files))
 
-  plot_save(p, files[1])
+  save_plot(p, files[1])
   native <- png::readPNG(files[1])
 
-  plot_save(p, files[2], bg = "transparent")
+  save_plot(p, files[2], bg = "transparent")
   trans <- png::readPNG(files[2])
   expect_equal(dim(trans)[3], 4)
   expect_equal(trans[1, 1, 4], 0)
 
   # Single dimension preserves native aspect ratio and warns when upscaling
   expect_warning(
-    plot_save(p, files[3], width = 4, units = "in", dpi = 100),
+    save_plot(p, files[3], width = 4, units = "in", dpi = 100),
     "Point layer upscaled from 128 px.*render_options\\(panel_px = "
   )
   scaled <- png::readPNG(files[3])
@@ -134,16 +134,16 @@ test_that("plot_save supports multiple formats, transparent bg, aspect sizing, a
   expect_equal(ncol(scaled) / nrow(scaled), ncol(native) / nrow(native), tolerance = 0.02)
 
   # Downscaling or small export does not warn
-  expect_no_warning(plot_save(p, files[3], width = 1, units = "in", dpi = 100))
+  expect_no_warning(save_plot(p, files[3], width = 1, units = "in", dpi = 100))
 
-  plot_save(p, files[4], quality = 85)
-  plot_save(p, files[5], compression = "lzw")
-  plot_save(p, files[6])
+  save_plot(p, files[4], quality = 85)
+  save_plot(p, files[5], compression = "lzw")
+  save_plot(p, files[6])
   expect_gt(file.info(files[4])$size, 0)
   expect_gt(file.info(files[5])$size, 0)
   expect_gt(file.info(files[6])$size, 0)
   if (isTRUE(capabilities("cairo"))) {
-    plot_save(p, files[7])
+    save_plot(p, files[7])
     expect_gt(file.info(files[7])$size, 0)
   }
 })
@@ -152,7 +152,7 @@ test_that("PNG panels fit wide and tall frames without changing point diameter",
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   draw <- function(zlim) {
-    p <- plot_lidar(
+    p <- plot_cloud(
       data.frame(X = 0, Y = 0, Z = 0),
       frame = plot_frame(plot_width = 5, zlim = zlim),
       render = render_options(panel_px = 128, edl_strength = 0),
@@ -160,7 +160,7 @@ test_that("PNG panels fit wide and tall frames without changing point diameter",
       camera = camera_view(elevation = 10, projection = "orthographic"),
       axes = axis_style(show_axes = FALSE, show_panes = FALSE, show_grid = FALSE)
     )
-    plot_save(p, file)
+    save_plot(p, file)
     png::readPNG(file)
   }
   wide <- draw(c(-0.1, 0.1))
@@ -179,14 +179,14 @@ test_that("auto-fit leaves room for large axis titles in exports and on other de
   files <- tempfile(c("plain-", "titled-", "composed-"), fileext = ".png")
   on.exit(unlink(files))
   draw <- function(file, axes) {
-    p <- plot_lidar(
+    p <- plot_cloud(
       data.frame(X = 0, Y = 0, Z = 0),
       frame = plot_frame(plot_width = 5, zlim = c(-0.1, 0.1)),
       render = render_options(panel_px = 256),
       camera = camera_view(elevation = 10, projection = "orthographic"),
       axes = axes
     )
-    plot_save(p, file)
+    save_plot(p, file)
     p
   }
   draw(files[1], axis_style(text_size = 60))
@@ -214,7 +214,7 @@ test_that("numeric axis ticks are the only text in the plot", {
     if (inherits(grob, "text")) return(as.character(grob$label))
     unlist(lapply(grob$children, labels), use.names = FALSE)
   }
-  p <- plot_lidar(small_cloud(), render = render_options(panel_px = 128))
+  p <- plot_cloud(small_cloud(), render = render_options(panel_px = 128))
   expect_gt(length(labels(p)), 0L)
   expect_match(labels(p), "^-?[0-9]+(\\.[0-9]+)?$", all = TRUE)
   expect_false("height-legend" %in% grid::grid.ls(p, print = FALSE)$name)
@@ -222,7 +222,7 @@ test_that("numeric axis ticks are the only text in the plot", {
 
 test_that("shared frame and colour limits apply across different clouds", {
   draw <- function(cloud) {
-    plot_lidar(cloud,
+    plot_cloud(cloud,
                frame = plot_frame(center = c(700000, 5200000), plot_width = 10, zlim = c(-0.5, 6)),
                points = point_style(color_range = c(0, 2), palette = c("#7700FF", "#00F0BF")),
                render = render_options(panel_px = 128, edl_strength = 0))
@@ -241,7 +241,7 @@ test_that("a continuous attribute controls colours independently of the geometry
   cloud <- transform(small_cloud(), Intensity = c(5, NA, 90))
   palette <- c("#FF0000", "#00FF00", "#0000FF")
   raster <- function(...) {
-    cloud_raster(plot_lidar(cloud, points = point_style(palette = palette, ...),
+    cloud_raster(plot_cloud(cloud, points = point_style(palette = palette, ...),
                             render = render_options(panel_px = 128, edl_strength = 0)))
   }
   attribute <- raster(color_by = "Intensity", color_range = c(10, 70))
@@ -259,7 +259,7 @@ test_that("named palettes keep category colours stable across subsets", {
   palette <- c("100" = "#FF0000", "2" = "#0000FF")
   shared_frame <- plot_frame(center = c(700000, 5200000), plot_width = 10, zlim = c(-0.5, 6))
   raster <- function(data, ...) {
-    cloud_raster(plot_lidar(data, points = point_style(color_by = "tree", palette = palette, ...),
+    cloud_raster(plot_cloud(data, points = point_style(color_by = "tree", palette = palette, ...),
                             frame = shared_frame,
                             render = render_options(panel_px = 128, edl_strength = 0)))
   }
@@ -270,7 +270,7 @@ test_that("named palettes keep category colours stable across subsets", {
   expect_identical(second_tree == "#0000FFFF", full == "#0000FFFF")
   expect_identical(raster(transform(cloud, tree = factor(tree))), full)
 
-  grey <- cloud_raster(plot_lidar(transform(cloud, tree = rep(NA_character_, nrow(cloud))),
+  grey <- cloud_raster(plot_cloud(transform(cloud, tree = rep(NA_character_, nrow(cloud))),
                                   points = point_style(color_by = "tree"),
                                   render = render_options(panel_px = 128, edl_strength = 0)))
   expect_setequal(raster_colors(grey), c("#000000", "#B3B3B3"))
@@ -278,7 +278,7 @@ test_that("named palettes keep category colours stable across subsets", {
 
 test_that("invalid attribute colour mappings fail before rendering", {
   cloud <- transform(small_cloud(), tree = c("oak", "pine", "oak"))
-  draw <- function(...) plot_lidar(cloud, points = point_style(...))
+  draw <- function(...) plot_cloud(cloud, points = point_style(...))
   expect_error(draw(color_by = "absent"), "must match one column")
   expect_error(draw(color_by = "tree", color_mode = "continuous"), "requires a numeric")
   expect_error(draw(color_by = "tree", color_range = c(0, 1)), "only used for continuous")
@@ -295,7 +295,7 @@ test_that("LAS inputs use the same rendering path as data frames with attributes
   las <- suppressMessages(lidR::LAS(cloud))
   devices <- grDevices::dev.list()
   raster <- function(x, ...) {
-    cloud_raster(plot_lidar(data = x, points = point_style(...),
+    cloud_raster(plot_cloud(data = x, points = point_style(...),
                             render = render_options(panel_px = 128)))
   }
   expect_identical(raster(las), raster(cloud))
@@ -309,19 +309,19 @@ test_that("LAS inputs use the same rendering path as data frames with attributes
 test_that("render options control the point raster panel size", {
   cloud <- small_cloud()
   draw <- function(panel_px) {
-    cloud_raster(plot_lidar(cloud, render = render_options(panel_px = panel_px)))
+    cloud_raster(plot_cloud(cloud, render = render_options(panel_px = panel_px)))
   }
   expect_equal(dim(draw(128)), c(128, 128))
   expect_equal(dim(draw(256)), c(256, 256))
   expect_identical(render_options(panel_px = 3000)$panel_px, 3000)
   expect_error(render_options(panel_px = 127), "from 128 to 3000")
   expect_error(render_options(panel_px = 3001), "from 128 to 3000")
-  expect_error(plot_lidar(cloud, render = list(panel_px = 128)), "render_options")
+  expect_error(plot_cloud(cloud, render = list(panel_px = 128)), "render_options")
 })
 
 test_that("camera projection and field of view change how vertical frame edges converge", {
   draw <- function(projection = NULL, fov = NULL) {
-    plot_lidar(small_cloud(), render = render_options(panel_px = 128),
+    plot_cloud(small_cloud(), render = render_options(panel_px = 128),
                camera = camera_view(azimuth = 120, elevation = 42, projection = projection,
                                     fov = fov))
   }
@@ -341,21 +341,21 @@ test_that("camera projection and field of view change how vertical frame edges c
   expect_false(identical(cloud_raster(wide), cloud_raster(perspective)))
   expect_identical(cloud_raster(perspective), cloud_raster(draw()))
   expect_error(camera_view(projection = "fisheye"), "orthographic")
-  expect_error(plot_lidar(small_cloud(), camera = list(azimuth = 120)), "camera_view")
+  expect_error(plot_cloud(small_cloud(), camera = list(azimuth = 120)), "camera_view")
   expect_error(camera_view(fov = 0), "from 5 to 60")
   expect_error(camera_view(projection = "orthographic", fov = 55), "only used for perspective")
 })
 
 test_that("a steep orthographic camera keeps the ends of a tall cloud visible", {
   cloud <- data.frame(X = 0, Y = 0, Z = c(0, 100))
-  plot <- plot_lidar(cloud, render = render_options(panel_px = 128, edl_strength = 0),
+  plot <- plot_cloud(cloud, render = render_options(panel_px = 128, edl_strength = 0),
                      points = point_style(palette = c("#FF0000", "#0000FF")),
                      camera = camera_view(elevation = 80, projection = "orthographic"))
   expect_setequal(raster_colors(cloud_raster(plot)), c("#000000", "#FF0000", "#0000FF"))
 })
 
 test_that("axes can use separate breaks, titles, and grid visibility", {
-  plot <- plot_lidar(
+  plot <- plot_cloud(
     small_cloud(), render = render_options(panel_px = 128),
     axes = axis_style(x_breaks = c(-1, 2, 6), y_breaks = numeric(0),
                       z_breaks = c(0, 3), z_label = "Height (m)", show_grid = FALSE)
@@ -372,7 +372,7 @@ test_that("axes can use separate breaks, titles, and grid visibility", {
 })
 
 test_that("all tick labels share the same clearance without crowding the Z title", {
-  plot <- plot_lidar(
+  plot <- plot_cloud(
     small_cloud(), render = render_options(panel_px = 128),
     axes = axis_style(x_label = "X (m)", y_label = "Y (m)",
                       z_breaks = c(-0.25, 1, 4), z_label = "Height (m)")
@@ -402,7 +402,7 @@ test_that("all tick labels share the same clearance without crowding the Z title
 
 test_that("numeric axis labels can be hidden without removing marks, grid, or titles", {
   draw <- function(show_tick_labels) {
-    plot_lidar(small_cloud(), render = render_options(panel_px = 128),
+    plot_cloud(small_cloud(), render = render_options(panel_px = 128),
                axes = axis_style(z_label = "Height (m)", show_tick_labels = show_tick_labels))
   }
   full <- draw(TRUE)
@@ -420,7 +420,7 @@ test_that("numeric axis labels can be hidden without removing marks, grid, or ti
 })
 
 test_that("a plot with no axes, grid, or panes still renders its point cloud", {
-  plot <- plot_lidar(
+  plot <- plot_cloud(
     small_cloud(), render = render_options(panel_px = 128),
     axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
   )
@@ -437,13 +437,13 @@ test_that("facets share the full frame and continuous scale and export one guide
   on.exit(unlink(files))
   devices <- grDevices::dev.list()
   render <- render_options(panel_px = 128)
-  facet <- plot_lidar(
+  facet <- plot_cloud(
     cloud, render = render_options(panel_px = 128, edl_strength = 0),
     points = point_style(color_by = "value", palette = colors,
                          guide = color_guide(breaks = c(-5, 0, 10, 20))),
     facets = facet_by("year", ncol = 2)
   )
-  plot_save(facet, files[1])
+  save_plot(facet, files[1])
   expect_identical(grDevices::dev.list(), devices)
   expect_identical(grid::getGrob(facet, "facet-label-1")$label, "B")
   expect_identical(grid::getGrob(facet, "facet-label-2")$label, "A")
@@ -457,12 +457,12 @@ test_that("facets share the full frame and continuous scale and export one guide
       axis$children[[1]][c("x", "y")]
     })
   }
-  expect_identical(axis_lines(panel(1)), axis_lines(plot_lidar(cloud, render = render)))
+  expect_identical(axis_lines(panel(1)), axis_lines(plot_cloud(cloud, render = render)))
   expect_equal(sum(grid::grid.ls(facet, print = FALSE)$name == "cloud-color-guide"), 1)
   key <- grid::getGrob(force_cloud_grob(facet), "color-breaks")
   expect_identical(as.numeric(key$label), c(0, 10, 20))
 
-  plot_save(plot_lidar(cloud, render = render), files[2])
+  save_plot(plot_cloud(cloud, render = render), files[2])
   single <- png::readPNG(files[2])
   image <- png::readPNG(files[1])
   expect_gt(nrow(image), nrow(single))
@@ -475,7 +475,7 @@ test_that("a categorical guide uses the shared mapping and shows missing values"
   cloud <- transform(small_cloud(), tree = c("pine", NA, "oak"), group = c(2, 2, 1))
   points <- point_style(color_by = "tree", palette = c("#C80019", "#003DD0"),
                         guide = color_guide())
-  p <- plot_lidar(cloud, render = render_options(panel_px = 128, edl_strength = 0),
+  p <- plot_cloud(cloud, render = render_options(panel_px = 128, edl_strength = 0),
                   points = points,
                   facets = facet_by("group"))
   guide <- grid::getGrob(force_cloud_grob(p), "cloud-color-guide")
@@ -485,7 +485,7 @@ test_that("a categorical guide uses the shared mapping and shows missing values"
   expect_setequal(vapply(key_grobs, function(x) x$gp$col, ""), c("#C80019", "#003DD0", "#B3B3B3"))
   expect_setequal(raster_colors(cloud_raster(grid::getGrob(p, "facet-panel-2"))),
                   c("#000000", "#003DD0", "#B3B3B3"))
-  expect_error(plot_lidar(transform(cloud, group = NA_integer_), facets = facet_by("group")),
+  expect_error(plot_cloud(transform(cloud, group = NA_integer_), facets = facet_by("group")),
                "non-missing")
 })
 
@@ -493,13 +493,13 @@ test_that("forced view thinning uses the effective camera and point diameter", {
   cloud <- expand.grid(X = seq(-2, 2, length.out = 26), Y = seq(-2, 2, length.out = 26),
                        Z = c(0, 3, 5))
   view <- camera_view(azimuth = 125, elevation = 43, projection = "orthographic")
-  preview <- thin_lidar_view(cloud, panel_px = 128, camera = view, bins = 40)
+  preview <- thin_cloud_view(cloud, panel_px = 128, camera = view, bins = 40)
   draw <- function(view_thinning = "auto") {
-    cloud_raster(plot_lidar(cloud, camera = view, points = point_style(size_px = 8),
+    cloud_raster(plot_cloud(cloud, camera = view, points = point_style(size_px = 8),
                             render = render_options(panel_px = 128, view_thinning = view_thinning)))
   }
   preview$points <- point_style(size_px = 8, color_range = preview$points$color_range)
-  expected <- cloud_raster(do.call(plot_lidar, preview))
+  expected <- cloud_raster(do.call(plot_cloud, preview))
 
   expect_lt(nrow(preview$data), nrow(cloud))
   expect_identical(draw(view_thinning = TRUE), expected)
@@ -511,7 +511,7 @@ test_that("forced view thinning uses the effective camera and point diameter", {
 test_that("view thinning is independent per facet and keeps the full palette mapping", {
   cloud <- data.frame(X = c(0, 0, 0, 2, 2), Y = 0, Z = c(3, 3, 3, 5, 5),
                       tree = c("b", "a", "c", "b", "c"), group = c(1, 1, 2, 1, 2))
-  result <- plot_lidar(cloud,
+  result <- plot_cloud(cloud,
                        render = render_options(panel_px = 128, view_thinning = TRUE, edl_strength = 0),
                        points = point_style(color_by = "tree", palette = c("red", "green", "blue")),
                        facets = facet_by("group"))
