@@ -9,9 +9,9 @@ output:
 
 # lidRviz
 
-`lidRviz` is an R package for creating high-quality, consistent figures of lidar point clouds. It's designed to work with `lidR`. If you're tired of taking screenshots in a LiDAR viewer, this package might help.
+`lidRviz` is an R package for creating high-quality, consistent figures of lidar point clouds. It's designed to work with `lidR`. If you're tired of taking screenshots in a lidar viewer, this package might help.
 
-![The same point cloud coloured by height above ground, tree ID, and greyscale intensity](docs/plot-cloud-examples.png)
+![](docs/plot-cloud-examples.png)
 
 ## Installation
 
@@ -23,9 +23,7 @@ library(lidRviz)
 
 ## Examples
 
-Start with a height-normalized point cloud, for example a LAS object loaded with `lidR::readLAS()`. Install `lidR` if needed (`install.packages("lidR")`). By default, `plot_cloud()` fits the plot frame to the supplied points.
-
-Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan by McGlade et al., from [3Dtrees dataset 3710](https://3dtrees.earth/datasets/3710) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The examples colour points by height, tree ID (`treeID`), or return intensity (`Intensity`).
+Start with a LAS object loaded with `lidR::readLAS()`. Install `lidR` if needed (`install.packages("lidR")`). Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan from [3Dtrees dataset 3710](https://3dtrees.earth/datasets/3710) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The examples colour points by height, tree ID (`treeID`), or return intensity (`Intensity`).
 
 ```{r example-plots, eval=FALSE}
 # Height above ground (default)
@@ -44,23 +42,23 @@ intensity <- plot_cloud(
 )
 ```
 
-Use `point_style()` for point size, colours, and colour guides, `camera_view()` for the view, `axis_style()` for axes, `plot_frame()` for explicit spatial bounds, and `render_options()` for panel raster size (`panel_px`), view thinning, and Eye-Dome Lighting. Use `save_plot()` to export figures to PNG, JPEG, TIFF, PDF, or SVG. `panel_px` sets the point raster size per panel, not an explicit export width or height.
+Use `point_style()` for point size, colours, and colour guides, `camera_view()` for the view, `axis_style()` for axes, `plot_frame()` for explicit spatial bounds, and `render_options()` for view thinning and Eye-Dome Lighting. Use `save_plot()` to export figures to PNG, JPEG, TIFF, PDF, or SVG. 
 
 ### Custom styling
 
 All three panels below colour the same cloud by height above ground. From left to right: default axes with Viridis and 5 px points; axes without numbers with Magma and 3 px points; and no axes, grid, or panes with Cividis and 7 px points.
 
-![Height above ground with three point sizes, palettes, and axis styles](docs/plot-cloud-height-styles.png)
+![](docs/plot-cloud-height-styles.png)
 
 ### Camera views
 
-The left panel shows an orthographic view at a 120-degree azimuth and 31-degree elevation. The middle panel raises the elevation to 42 degrees and uses the default mild perspective. The right panel keeps the middle camera's orientation but widens the field of view to 55 degrees with `camera_view(fov = 55)`. This brings the camera closer, making nearby parts of the cloud appear larger relative to distant parts.
+The left panel shows an orthographic view at a 120-degree azimuth and 31-degree elevation. The middle panel raises the elevation to 42 degrees and uses the default mild perspective. The right panel keeps the middle camera's orientation but widens the field of view to 55 degrees with `camera_view(fov = 55)`. 
 
 ![Rotated orthographic, mild perspective, and wide-angle perspective views of the same cloud](docs/plot-cloud-camera-views.png)
 
 ### Eye-Dome Lighting (EDL)
 
-Eye-Dome Lighting (EDL) darkens point pixels where nearby points are closer to the camera. This makes depth boundaries, such as the edges of overlapping tree crowns, easier to see without shading the axes or background.
+Eye-Dome Lighting (EDL) darkens point pixels where nearby points are closer to the camera. This makes depth boundaries, such as the edges of overlapping tree crowns, easier to see.
 
 
 ![](docs/plot-cloud-edl.png)
@@ -76,7 +74,7 @@ Plot any point cloud data, including ALS, TLS, MLS, and UAV point clouds. The ex
 
 The first example shows the full `Megaplot.laz` airborne laser scan bundled with `lidR`, coloured by height above ground.
 
-![Full Megaplot airborne laser scan coloured by height above ground](docs/plot-cloud-als-megaplot.png)
+![](docs/plot-cloud-als-megaplot.png)
 
 ```{r cloud-type-als, eval=FALSE}
 megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
@@ -89,7 +87,7 @@ plot_cloud(
 
 The second example uses a terrestrial laser scan (TLS) from [3Dtrees dataset 1389](https://3dtrees.earth/datasets/1389) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The left panel shows the full scan, the right panel a single tree from that scan.
 
-![Terrestrial scan coloured by predicted tree ID, excluding ID 0 (left), and tree 96 coloured by height (right)](docs/plot-cloud-tls-1389.png)
+![](docs/plot-cloud-tls-1389.png)
 
 ```{r cloud-type-tls, eval=FALSE}
 tls <- lidR::readLAS("3dtrees_1389_6523_point-cloud-with-predictions.laz")
@@ -125,7 +123,7 @@ plot_cloud(
 )
 ```
 
-![Near-side-on view of an 80 by 5 m forest transect with randomly assigned colours for tree IDs](docs/plot-cloud-transect.png)
+![](docs/plot-cloud-transect.png)
 
 ## View thinning for faster plotting
 
@@ -133,9 +131,9 @@ Point clouds, especially dense or large datasets, can be slow to plot. To speed 
 
 View thinning divides the camera view into small cells and keeps
 only the nearest point in each occupied cell. This makes even very dense
-scans practical to plot. By default, `plot_cloud()` thins panels with more
+scans practical to plot. By default, `plot_cloud()` thins data with more
 than 500,000 points.
 
 ![](docs/view-thinning-schematic.png)
 
-For example, loading the 96-million-point TLS scan took ~16 seconds, and rendering it with thinning took ~29 seconds at the default resolution with 2 px points. Without thinning, a 2-million-point subset took ~158 seconds. At that rate, rendering the full scan without thinning would take about two hours.
+For example, loading the 96-million-point TLS scan from the example above took ~16 seconds, and rendering it with thinning took ~29 seconds at the default resolution with 2 px points. Without thinning, a 2-million-point subset took ~158 seconds. At that rate, rendering the full scan without thinning would take about two hours.
