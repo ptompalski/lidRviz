@@ -32,13 +32,19 @@ Here, `pointcloud` is a 30 × 30 m clip from a UAV laser scan by McGlade et al.,
 height <- plot_lidar(pointcloud)
 
 # Tree ID
-trees <- plot_lidar(pointcloud, color_by = "treeID", color_mode = "categorical")
+trees <- plot_lidar(
+  pointcloud, points = point_style(color_by = "treeID", color_mode = "categorical")
+)
 
 # Intensity
-intensity <- plot_lidar(pointcloud, color_by = "Intensity",
-                        palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+intensity <- plot_lidar(
+  pointcloud,
+  points = point_style(color_by = "Intensity",
+                       palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+)
 ```
 
+Use `point_style()` for point size and colours, `camera_view()` for the view, `axis_style()` for axes, and `eye_dome()` for lighting. Use `render_options()` for panel resolution and view thinning. Panel resolution sets the point raster size, not an explicit export width or height.
 
 ### Custom styling
 
@@ -60,8 +66,8 @@ Eye-Dome Lighting (EDL) darkens point pixels where nearby points are closer to t
 ![](docs/plot-cloud-edl.png)
 
 ```{r eye-dome-lighting, eval=FALSE}
-without_edl <- plot_lidar(pointcloud, edl_strength = 0)
-with_edl <- plot_lidar(pointcloud, edl_strength = 18)
+without_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 0))
+with_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 18))
 ```
 
 ### Different point cloud types
@@ -74,7 +80,11 @@ The first example shows the full `Megaplot.laz` airborne laser scan bundled with
 
 ```{r cloud-type-als, eval=FALSE}
 megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
-plot_lidar(megaplot, point_px = 3, resolution = 800, color_range = c(0, 30))
+plot_lidar(
+  megaplot,
+  points = point_style(size_px = 3, color_range = c(0, 30)),
+  render = render_options(resolution = 800)
+)
 ```
 
 The second example uses a terrestrial laser scan (TLS) from [3Dtrees dataset 1389](https://3dtrees.earth/datasets/1389) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The left panel shows the full scan, the right panel a single tree from that scan.
@@ -87,11 +97,13 @@ ids <- tls$PredInstance
 tree_palette <- rep(grDevices::hcl.colors(5, "Dark 3"),
                     length.out = length(unique(ids[is.finite(ids)])))
 plot_lidar(
-  tls, color_by = "PredInstance", color_mode = "categorical",
-  palette = tree_palette, point_px = 2, view_thinning = TRUE
+  tls,
+  points = point_style(size_px = 2, color_by = "PredInstance",
+                       color_mode = "categorical", palette = tree_palette),
+  render = render_options(view_thinning = TRUE)
 )
 singletree <- lidR::filter_poi(tls, PredInstance == 96)
-tree_view <- plot_lidar(singletree, point_px = 2)
+tree_view <- plot_lidar(singletree, points = point_style(size_px = 2))
 ```
 
 
@@ -102,11 +114,12 @@ By setting the camera at a low elevation angle, you can create a near-side-on vi
 ```{r transect-tree-id, eval=FALSE}
 plot_lidar(
   transect,
-  color_by = "treeID", color_mode = "categorical",
-  palette = sample(grDevices::hcl.colors(
-    length(unique(stats::na.omit(transect$treeID))), "Dark 3"
-  )),
-  point_px = 2,
+  points = point_style(
+    size_px = 2, color_by = "treeID", color_mode = "categorical",
+    palette = sample(grDevices::hcl.colors(
+      length(unique(stats::na.omit(transect$treeID))), "Dark 3"
+    ))
+  ),
   camera = camera_view(projection = "orthographic", azimuth = 178, elevation = 5),
   axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
 )

@@ -32,7 +32,11 @@ test_that("thinned plot arguments preserve the original frame and default height
   expect_equal(preview$center, c(0, 3))
   expect_equal(preview$plot_width, 11)
   expect_equal(preview$zlim, c(-1, 21))
-  full <- plot_lidar(cloud[c(1, 2), ], resolution = 128, guide = color_guide())
+  shifted <- thin_lidar_view(cloud, center = c(1, 3), resolution = 128, bins = 1)
+  expect_equal(shifted$center, c(1, 3))
+  expect_equal(shifted$plot_width, 13.2)
+  full <- plot_lidar(cloud[c(1, 2), ], render = render_options(resolution = 128),
+                     guide = color_guide())
   thinned <- do.call(plot_lidar, c(preview, list(guide = color_guide())))
   expect_s3_class(thinned, "lidRviz_plot")
   grDevices::pdf(NULL)
@@ -64,4 +68,5 @@ test_that("invalid inputs do not reach the native thinning pass", {
   expect_error(thin_lidar_view(transform(cloud, Z = c(0, Inf))), "finite numeric")
   expect_error(thin_lidar_view(cloud, bins = 1.5), "`bins` must be a whole number")
   expect_error(thin_lidar_view(cloud, plot_width = 1), "exceeds the square plot frame")
+  expect_error(thin_lidar_view(cloud, plot_wid = 20), "each supplied by name at most once", fixed = TRUE)
 })

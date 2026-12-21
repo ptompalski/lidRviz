@@ -4,42 +4,38 @@
 \alias{thin_lidar_view}
 \title{Thin a point cloud for one camera view}
 \usage{
-thin_lidar_view(
-  data,
-  center = NULL,
-  plot_width = NULL,
-  zlim = NULL,
-  camera = NULL,
-  resolution = 900L,
-  bins = resolution
-)
+thin_lidar_view(data, camera = NULL, resolution = 900L, bins = resolution, ...)
 }
 \arguments{
 \item{data}{A lidR LAS or a data frame with finite \code{X}, \code{Y}, and
 \code{Z} coordinates in metres.}
 
-\item{center, plot_width, zlim}{Frame settings as in \code{\link{plot_lidar}}.
-Omitted settings are calculated from the full input, before thinning.}
-
 \item{camera}{Camera settings from \code{\link{camera_view}}. NULL uses the
 default \code{plot_lidar()} camera.}
 
-\item{resolution}{Output resolution as in \code{\link{plot_lidar}}.}
+\item{resolution}{Panel resolution for the resulting plot, as in
+\code{\link{render_options}}.}
 
 \item{bins}{Number of thinning cells per image dimension (1 to 1200).
 Defaults to one cell per output pixel. Use a smaller value for coarser
 thinning at the same output resolution.}
+
+\item{...}{Optional named \code{center}, \code{plot_width}, and \code{zlim}
+as in \code{\link{plot_lidar}}. Omitted settings are calculated from the
+full input, before thinning.}
 }
 \value{
 A named list of arguments for \code{\link{plot_lidar}}, including
   \code{data} (the selected rows, in input order, with all point attributes)
   and the camera, frame, and default height colour range from the full
-  input. LAS input remains a LAS. The list disables further thinning.
+  input. LAS input remains a LAS. The \code{points} component carries the
+  colour range, and the \code{render} component disables further thinning.
 }
 \description{
 Project point centres into a square grid and keep the nearest point in each
 occupied cell. Use this standalone step to inspect or reuse the selection,
-or use \code{view_thinning} in \code{\link{plot_lidar}} to thin while plotting.
+or configure \code{view_thinning} in \code{\link{render_options}} to thin
+while plotting with \code{\link{plot_lidar}}.
 }
 \details{
 Points at equal depth in the same cell are resolved in input order. This is
@@ -47,9 +43,9 @@ an approximation: disks with nearby centres can cover different pixels.
 Thin again for a different camera or for each subset shown separately; points
 from one subset can otherwise hide points from another. The input is not
 normalized or modified. For continuous colouring by another attribute,
-replace \code{color_range} in the list with that attribute's full range.
-For categorical colouring, remove \code{color_range} and use a named
-palette if colours need to match across views.
+replace \code{points} in the list with \code{\link{point_style}()} settings,
+using the new attribute's full colour range for continuous colouring or
+a shared named palette for comparable categorical colours.
 }
 \examples{
 cloud <- data.frame(X = c(0, 0, 1), Y = c(0, 0, 1), Z = c(2, 2, 5))

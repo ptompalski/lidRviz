@@ -6,27 +6,14 @@
 \usage{
 plot_lidar(
   data,
-  file = NULL,
-  center = NULL,
-  plot_width = NULL,
-  zlim = NULL,
-  height_range = NULL,
-  palette = NULL,
-  azimuth = 151,
-  elevation = 31,
-  point_px = 5L,
-  edl_strength = 18,
-  resolution = 900L,
-  color_by = "Z",
-  color_mode = c("auto", "continuous", "categorical"),
-  color_range = NULL,
   points = NULL,
   camera = NULL,
   axes = NULL,
   lighting = NULL,
+  render = NULL,
   guide = NULL,
   facets = NULL,
-  view_thinning = "auto"
+  ...
 )
 }
 \arguments{
@@ -35,70 +22,10 @@ columns \code{X}, \code{Y}, and \code{Z}. Coordinates must be in metres
 and \code{Z} must already be height above ground. Other columns can be
 used to colour points without changing their positions.}
 
-\item{file}{An optional PNG path in an existing directory. An existing
-file at that path is overwritten. When supplied, the figure is saved
-at its native size and is not automatically displayed. Each panel fits
-the projected frame and axis labels with a small margin, so the PNG
-can be landscape or portrait. Facet panels share the same dimensions.}
-
-\item{center}{The centre of the square plot frame, as an \code{X, Y}
-pair in the input coordinate system. Defaults to the midpoint of the
-input's XY bounds.}
-
-\item{plot_width}{The side length of the square plot frame, in metres.
-Defaults to the smallest square around \code{center} that encloses
-the cloud, padded on each side by 5\% of its width. If all XY
-coordinates are at the centre, the default width is 1 m.}
-
-\item{zlim}{The lower and upper bounds of the vertical frame, in metres.
-Defaults to the cloud's height range with 5\% of its span added at
-each end. For a constant height, the margin is 5\% of the enclosing
-square's unpadded width (using at least 1 m as the reference width).}
-
-\item{height_range}{An alternative to \code{color_range} for continuous
-colouring by \code{Z}. Do not supply both.}
-
-\item{palette}{Opaque R colours. For continuous colouring, supply at least
-two colours ordered from low to high (default: Viridis). For categorical
-colouring, the default is a qualitative palette. An unnamed palette
-needs at least one colour per observed category, assigned in sorted
-order (factor level order for factors). Use names matching category
-values to keep colours consistent across clouds.}
-
-\item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).}
-
-\item{elevation}{Camera elevation in degrees above horizontal (5 to 80).}
-
-\item{point_px}{Point diameter in pixels at native export size (an integer
-from 1 to 8).}
-
-\item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.}
-
-\item{resolution}{Reference side length in pixels for rendering each
-panel (an integer from 128 to 1200). Auto-fitting sets the final panel
-dimensions without changing the point diameter. Facet labels and the
-guide take additional space in the PNG.}
-
-\item{color_by}{The name of the column used to colour points. Defaults to
-\code{"Z"} (height above ground).}
-
-\item{color_mode}{One of \code{"auto"}, \code{"continuous"}, or
-\code{"categorical"}. The default, \code{"auto"}, treats numeric
-columns as continuous and factors, character, and logical columns as
-categorical. Use \code{"categorical"} for numeric IDs or class codes.}
-
-\item{color_range}{The lower and upper limits for continuous colouring.
-Values outside these limits use the nearest endpoint colour. Defaults
-to the finite data range, except for \code{"Z"}, which uses explicit
-\code{zlim} or the data range extended to include -0.5 m and 0 m,
-with its lower limit raised to zero if the upper limit is positive.
-Automatic frame padding does not affect the colour scale. A constant
-attribute with a zero-width colour range uses a middle palette colour.}
-
-\item{points, camera, axes, lighting}{Optional reusable settings from
+\item{points, camera, axes, lighting, render}{Optional reusable settings from
 \code{\link{point_style}()}, \code{\link{camera_view}()},
-\code{\link{axis_style}()}, and \code{\link{eye_dome}()}.
-Non-NULL settings override their individual argument counterparts.}
+\code{\link{axis_style}()}, \code{\link{eye_dome}()}, and
+\code{\link{render_options}()}, respectively. NULL uses the defaults.}
 
 \item{guide}{An optional \code{\link{color_guide}()} for the point colours.}
 
@@ -106,10 +33,27 @@ Non-NULL settings override their individual argument counterparts.}
 cloud into panels with a shared frame, camera, and colour scale.
 Automatic limits are calculated from the full cloud before splitting.}
 
-\item{view_thinning}{\code{"auto"} (default) thins panels with more than
-500,000 input points. \code{TRUE} always thins and \code{FALSE} never
-thins. Each panel keeps the nearest point per screen-space cell, using
-a finer grid for smaller points or higher panel resolutions.}
+\item{...}{Optional arguments, supplied by name:
+\describe{
+  \item{\code{center}}{The centre of the square plot frame, as an
+    \code{X, Y} pair in the input coordinate system. Defaults to the
+    midpoint of the input's XY bounds.}
+  \item{\code{plot_width}}{The side length of the square plot frame, in
+    metres. By default, the smallest square around \code{center} that
+    encloses the cloud is padded on each side by 5\% of its width. If
+    all XY coordinates are at the centre, the default width is 1 m.}
+  \item{\code{zlim}}{The lower and upper bounds of the vertical frame, in
+    metres. Defaults to the cloud's height range with 5\% of its span
+    added at each end. For a constant height, the margin is 5\% of the
+    enclosing square's unpadded width (using at least 1 m as the
+    reference width).}
+  \item{\code{file}}{A PNG path in an existing directory. An existing
+    file at that path is overwritten. When supplied, the figure is saved
+    at its native size and is not automatically displayed. Each panel
+    fits the projected frame and axis labels with a small margin, so the
+    PNG can be landscape or portrait. Facet panels share the same
+    dimensions.}
+}}
 }
 \value{
 A \pkg{grid} grob containing the rendered point cloud and plot
@@ -138,8 +82,9 @@ The frame must enclose all supplied points. Explicit \code{plot_width} and
 \code{zlim} values are used without padding. The horizontal axes show distances
 within the plot frame rather than absolute coordinates. For comparisons,
 supply the same \code{center}, \code{plot_width}, \code{zlim}, and
-\code{color_range} (or a shared named palette for categorical colours),
-and keep the camera and resolution fixed. Missing values, non-finite
+\code{point_style(color_range = ...)} (or a shared named palette for
+categorical colours), and keep the camera and resolution fixed.
+Missing values, non-finite
 numeric values, and empty category labels are coloured grey. The
 renderer is intended for plot-scale point clouds.
 
@@ -154,11 +99,14 @@ cloud <- data.frame(
   Z = c(0, 3, 6, 8),
   tree_id = c(1L, 1L, 2L, 2L)
 )
-plot_lidar(data = cloud, resolution = 256)
-tree_figure <- plot_lidar(cloud, color_by = "tree_id",
-                          color_mode = "categorical", resolution = 256)
+preview_render <- render_options(resolution = 256)
+plot_lidar(data = cloud, render = preview_render)
+tree_figure <- plot_lidar(
+  cloud, points = point_style(color_by = "tree_id", color_mode = "categorical"),
+  render = preview_render
+)
 comparison <- plot_lidar(
-  data = cloud, resolution = 256,
+  data = cloud, render = preview_render,
   points = point_style(size_px = 4),
   axes = axis_style(z_label = "Height (m)"),
   guide = color_guide(title = "Height (m)"),

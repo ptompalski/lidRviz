@@ -13,7 +13,7 @@ pointcloud$treeID[pointcloud$Classification == 2L] <- NA_integer_
 
 panel_px <- 600L
 plot_panel <- function(...) {
-  plot_lidar(pointcloud, plot_width = 30, resolution = panel_px, ...)
+  plot_lidar(pointcloud, plot_width = 30, render = render_options(resolution = panel_px), ...)
 }
 save_comparison <- function(panels, file) {
   label_px <- 48L
@@ -39,7 +39,7 @@ save_comparison <- function(panels, file) {
 height <- plot_panel()
 save_comparison(
   list(
-    "EDL off" = plot_panel(edl_strength = 0),
+    "EDL off" = plot_panel(lighting = eye_dome(strength = 0)),
     "EDL on (default)" = height
   ),
   "docs/plot-cloud-edl.png"
@@ -49,9 +49,11 @@ message("Saved docs/plot-cloud-edl.png")
 save_comparison(
   list(
     "Height above ground" = height,
-    "Tree ID" = plot_panel(color_by = "treeID", color_mode = "categorical"),
-    "Intensity" = plot_panel(color_by = "Intensity",
-                             palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+    "Tree ID" = plot_panel(points = point_style(color_by = "treeID", color_mode = "categorical")),
+    "Intensity" = plot_panel(
+      points = point_style(color_by = "Intensity",
+                           palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+    )
   ),
   "docs/plot-cloud-examples.png"
 )
@@ -61,11 +63,11 @@ save_comparison(
   list(
     "Default axes" = height,
     "Axes without numbers" = plot_panel(
-      point_px = 3, palette = viridisLite::magma(128),
+      points = point_style(size_px = 3, palette = viridisLite::magma(128)),
       axes = axis_style(show_tick_labels = FALSE)
     ),
     "No axes" = plot_panel(
-      point_px = 7, palette = viridisLite::cividis(128),
+      points = point_style(size_px = 7, palette = viridisLite::cividis(128)),
       axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
     )
   ),

@@ -5,8 +5,9 @@
 \alias{point_style}
 \alias{camera_view}
 \alias{eye_dome}
+\alias{render_options}
 \alias{axis_style}
-\title{Reusable point, camera, lighting, and axis settings}
+\title{Reusable point, camera, lighting, axis, and rendering settings}
 \usage{
 point_style(
   size_px = NULL,
@@ -19,6 +20,8 @@ point_style(
 camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
 eye_dome(strength = NULL)
+
+render_options(resolution = 900L, view_thinning = "auto")
 
 axis_style(
   x_breaks = NULL,
@@ -36,11 +39,37 @@ axis_style(
 )
 }
 \arguments{
-\item{size_px, azimuth, elevation, strength}{See the \code{point_px},
-\code{azimuth}, \code{elevation}, and \code{edl_strength} arguments to
-\code{\link{plot_lidar}}, respectively.}
+\item{size_px}{Point diameter in pixels at native size, a whole number from
+1 to 8. Defaults to 5.}
 
-\item{color_by, color_mode, color_range, palette}{See \code{\link{plot_lidar}}.}
+\item{color_by}{Name of the column used to colour points. Defaults to
+\code{"Z"} (height above ground).}
+
+\item{color_mode}{One of \code{"auto"}, \code{"continuous"}, or
+\code{"categorical"}. The default, \code{"auto"}, treats numeric
+columns as continuous and factors, character, and logical columns as
+categorical. Use \code{"categorical"} for numeric IDs or class codes.}
+
+\item{color_range}{The lower and upper limits for continuous colouring.
+Values outside these limits use the nearest endpoint colour. Defaults
+to the finite data range, except for \code{"Z"}, which uses explicit
+\code{zlim} or the data range extended to include -0.5 m and 0 m,
+with its lower limit raised to zero if the upper limit is positive.
+Automatic frame padding does not affect the colour scale. A constant
+attribute with a zero-width colour range uses a middle palette colour.}
+
+\item{palette}{Opaque R colours. For continuous colouring, supply at least
+two colours ordered from low to high (default: Viridis). For categorical
+colouring, the default is a qualitative palette. An unnamed palette
+needs at least one colour per observed category, assigned in sorted
+order (factor level order for factors). Use names matching category
+values to keep colours consistent across clouds.}
+
+\item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
+Defaults to 151.}
+
+\item{elevation}{Camera elevation in degrees above horizontal (5 to 80).
+Defaults to 31.}
 
 \item{projection}{Camera projection: \code{"perspective"} (the default)
 or \code{"orthographic"}. NULL leaves the default unchanged.}
@@ -48,6 +77,19 @@ or \code{"orthographic"}. NULL leaves the default unchanged.}
 \item{fov}{Perspective field of view in degrees (5 to 60). Larger values
 exaggerate perspective. NULL keeps the default mild view (about 14.25
 degrees). Do not supply \code{fov} for an orthographic camera.}
+
+\item{strength}{Eye-Dome Lighting strength, from 0 (off) to 500.
+Defaults to 18.}
+
+\item{resolution}{Reference side length in pixels for rendering each panel,
+a whole number from 128 to 1200. Auto-fitting sets the final panel
+dimensions without changing the point diameter. Facet labels and the
+guide take additional space in the PNG.}
+
+\item{view_thinning}{\code{"auto"} (default) thins panels with more than
+500,000 input points. \code{TRUE} always thins and \code{FALSE} never
+thins. Each panel keeps the nearest point per screen-space cell, using
+a finer grid for smaller points or higher panel resolutions.}
 
 \item{x_breaks, y_breaks, z_breaks}{Numeric tick positions in metres. NULL uses
 automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
@@ -71,6 +113,5 @@ A settings object for the corresponding argument to
 }
 \description{
 Pass these components to \code{\link{plot_lidar}} to reuse settings across
-figures. Non-NULL point, camera, and lighting settings override the
-corresponding individual arguments to \code{plot_lidar()}.
+figures. Omitted point, camera, and lighting settings use the plot defaults.
 }

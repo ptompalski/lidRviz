@@ -36,12 +36,23 @@ intensity (`Intensity`).
 height <- plot_lidar(pointcloud)
 
 # Tree ID
-trees <- plot_lidar(pointcloud, color_by = "treeID", color_mode = "categorical")
+trees <- plot_lidar(
+  pointcloud, points = point_style(color_by = "treeID", color_mode = "categorical")
+)
 
 # Intensity
-intensity <- plot_lidar(pointcloud, color_by = "Intensity",
-                        palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+intensity <- plot_lidar(
+  pointcloud,
+  points = point_style(color_by = "Intensity",
+                       palette = grDevices::grey(seq(0.15, 0.85, length.out = 128)))
+)
 ```
+
+Use `point_style()` for point size and colours, `camera_view()` for the
+view, `axis_style()` for axes, and `eye_dome()` for lighting. Use
+`render_options()` for panel resolution and view thinning. Panel
+resolution sets the point raster size, not an explicit export width or
+height.
 
 ### Custom styling
 
@@ -75,8 +86,8 @@ background.
 ![](docs/plot-cloud-edl.png)
 
 ``` r
-without_edl <- plot_lidar(pointcloud, edl_strength = 0)
-with_edl <- plot_lidar(pointcloud, edl_strength = 18)
+without_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 0))
+with_edl <- plot_lidar(pointcloud, lighting = eye_dome(strength = 18))
 ```
 
 ### Different point cloud types
@@ -93,7 +104,11 @@ ground](docs/plot-cloud-als-megaplot.png)
 
 ``` r
 megaplot <- lidR::readLAS(system.file("extdata", "Megaplot.laz", package = "lidR"))
-plot_lidar(megaplot, point_px = 3, resolution = 800, color_range = c(0, 30))
+plot_lidar(
+  megaplot,
+  points = point_style(size_px = 3, color_range = c(0, 30)),
+  render = render_options(resolution = 800)
+)
 ```
 
 The second example uses a terrestrial laser scan (TLS) from [3Dtrees
@@ -110,11 +125,13 @@ ids <- tls$PredInstance
 tree_palette <- rep(grDevices::hcl.colors(5, "Dark 3"),
                     length.out = length(unique(ids[is.finite(ids)])))
 plot_lidar(
-  tls, color_by = "PredInstance", color_mode = "categorical",
-  palette = tree_palette, point_px = 2, view_thinning = TRUE
+  tls,
+  points = point_style(size_px = 2, color_by = "PredInstance",
+                       color_mode = "categorical", palette = tree_palette),
+  render = render_options(view_thinning = TRUE)
 )
 singletree <- lidR::filter_poi(tls, PredInstance == 96)
-tree_view <- plot_lidar(singletree, point_px = 2)
+tree_view <- plot_lidar(singletree, points = point_style(size_px = 2))
 ```
 
 ### Cross-sections
@@ -128,11 +145,12 @@ assigned colour; points without a tree ID stay grey.
 ``` r
 plot_lidar(
   transect,
-  color_by = "treeID", color_mode = "categorical",
-  palette = sample(grDevices::hcl.colors(
-    length(unique(stats::na.omit(transect$treeID))), "Dark 3"
-  )),
-  point_px = 2,
+  points = point_style(
+    size_px = 2, color_by = "treeID", color_mode = "categorical",
+    palette = sample(grDevices::hcl.colors(
+      length(unique(stats::na.omit(transect$treeID))), "Dark 3"
+    ))
+  ),
   camera = camera_view(projection = "orthographic", azimuth = 178, elevation = 5),
   axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
 )

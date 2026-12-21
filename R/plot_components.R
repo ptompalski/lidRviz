@@ -1,18 +1,40 @@
-#' Reusable point, camera, lighting, and axis settings
+#' Reusable point, camera, lighting, axis, and rendering settings
 #'
 #' Pass these components to \code{\link{plot_lidar}} to reuse settings across
-#' figures. Non-NULL point, camera, and lighting settings override the
-#' corresponding individual arguments to \code{plot_lidar()}.
+#' figures. Omitted point, camera, and lighting settings use the plot defaults.
 #'
-#' @param size_px,azimuth,elevation,strength See the \code{point_px},
-#'   \code{azimuth}, \code{elevation}, and \code{edl_strength} arguments to
-#'   \code{\link{plot_lidar}}, respectively.
+#' @param size_px Point diameter in pixels at native size, a whole number from
+#'   1 to 8. Defaults to 5.
+#' @param azimuth Camera azimuth in degrees clockwise from north (92 to 178).
+#'   Defaults to 151.
+#' @param elevation Camera elevation in degrees above horizontal (5 to 80).
+#'   Defaults to 31.
+#' @param strength Eye-Dome Lighting strength, from 0 (off) to 500.
+#'   Defaults to 18.
 #' @param projection Camera projection: \code{"perspective"} (the default)
 #'   or \code{"orthographic"}. NULL leaves the default unchanged.
 #' @param fov Perspective field of view in degrees (5 to 60). Larger values
 #'   exaggerate perspective. NULL keeps the default mild view (about 14.25
 #'   degrees). Do not supply \code{fov} for an orthographic camera.
-#' @param color_by,color_mode,color_range,palette See \code{\link{plot_lidar}}.
+#' @param color_by Name of the column used to colour points. Defaults to
+#'   \code{"Z"} (height above ground).
+#' @param color_mode One of \code{"auto"}, \code{"continuous"}, or
+#'   \code{"categorical"}. The default, \code{"auto"}, treats numeric
+#'   columns as continuous and factors, character, and logical columns as
+#'   categorical. Use \code{"categorical"} for numeric IDs or class codes.
+#' @param color_range The lower and upper limits for continuous colouring.
+#'   Values outside these limits use the nearest endpoint colour. Defaults
+#'   to the finite data range, except for \code{"Z"}, which uses explicit
+#'   \code{zlim} or the data range extended to include -0.5 m and 0 m,
+#'   with its lower limit raised to zero if the upper limit is positive.
+#'   Automatic frame padding does not affect the colour scale. A constant
+#'   attribute with a zero-width colour range uses a middle palette colour.
+#' @param palette Opaque R colours. For continuous colouring, supply at least
+#'   two colours ordered from low to high (default: Viridis). For categorical
+#'   colouring, the default is a qualitative palette. An unnamed palette
+#'   needs at least one colour per observed category, assigned in sorted
+#'   order (factor level order for factors). Use names matching category
+#'   values to keep colours consistent across clouds.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
 #'   frame are omitted. Horizontal positions are distances within the frame.
@@ -23,6 +45,14 @@
 #' @param text_color Colour of the axes, tick marks, and labels.
 #' @param show_tick_labels Logical; show the numeric tick labels. Tick marks
 #'   and grid lines are unaffected.
+#' @param resolution Reference side length in pixels for rendering each panel,
+#'   a whole number from 128 to 1200. Auto-fitting sets the final panel
+#'   dimensions without changing the point diameter. Facet labels and the
+#'   guide take additional space in the PNG.
+#' @param view_thinning \code{"auto"} (default) thins panels with more than
+#'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
+#'   thins. Each panel keeps the nearest point per screen-space cell, using
+#'   a finer grid for smaller points or higher panel resolutions.
 #' @return A settings object for the corresponding argument to
 #'   \code{\link{plot_lidar}}.
 #'
@@ -55,6 +85,17 @@ camera_view <- function(azimuth = NULL, elevation = NULL, projection = NULL, fov
 #' @export
 eye_dome <- function(strength = NULL) {
   cloud_component("eye_dome", edl_strength = strength)
+}
+
+#' @rdname plot_components
+#' @export
+render_options <- function(resolution = 900L, view_thinning = "auto") {
+  check_cloud_number(resolution, "resolution", 128, 1200, whole = TRUE)
+  if (!identical(view_thinning, "auto") && !identical(view_thinning, TRUE) &&
+      !identical(view_thinning, FALSE)) {
+    stop('`view_thinning` must be "auto", TRUE, or FALSE.', call. = FALSE)
+  }
+  cloud_component("render_options", resolution = resolution, view_thinning = view_thinning)
 }
 
 #' @rdname plot_components
@@ -100,6 +141,16 @@ check_cloud_component <- function(x, class, name) {
 merge_cloud_component <- function(values, component) {
   values[names(component)] <- component
   values
+}
+
+cloud_camera_options <- function(camera) {
+  check_cloud_component(camera, "camera_view", "camera")
+  options <- merge_cloud_component(
+    list(azimuth = 151, elevation = 31, projection = "perspective"), camera
+  )
+  check_cloud_number(options$azimuth, "azimuth", 92, 178)
+  check_cloud_number(options$elevation, "elevation", 5, 80)
+  options
 }
 
 check_cloud_label <- function(x, name) {

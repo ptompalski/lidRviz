@@ -1,7 +1,6 @@
 cloud_missing_color <- "#B3B3B3"
 
-cloud_color_scale <- function(data, color_by, color_mode, color_range, height_range, palette,
-                              zlim, z_extent) {
+cloud_color_scale <- function(data, color_by, color_mode, color_range, palette, zlim, z_extent) {
   if (!is.character(color_by) || length(color_by) != 1L || is.na(color_by) ||
       !nzchar(color_by)) {
     stop("`color_by` must be a single column name.", call. = FALSE)
@@ -19,17 +18,6 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
   }
   if (color_mode == "auto") color_mode <- if (numeric_values) "continuous" else "categorical"
 
-  range_name <- "color_range"
-  if (!is.null(height_range)) {
-    if (color_by != "Z" || color_mode != "continuous") {
-      stop("`height_range` is only used for continuous colouring by Z.", call. = FALSE)
-    }
-    if (!is.null(color_range)) {
-      stop("Supply only one of `height_range` and `color_range`.", call. = FALSE)
-    }
-    color_range <- height_range
-    range_name <- "height_range"
-  }
   if (color_mode == "categorical") {
     if (!is.null(color_range)) {
       stop("`color_range` is only used for continuous colouring.", call. = FALSE)
@@ -40,7 +28,7 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
     stop("Continuous colouring requires a numeric `color_by` column.", call. = FALSE)
   }
   if (!is.null(color_range)) {
-    check_cloud_limits(color_range, range_name)
+    check_cloud_limits(color_range, "color_range")
   } else if (color_by == "Z") {
     color_range <- cloud_height_color_limits(z_extent, zlim)
   }
@@ -54,7 +42,7 @@ cloud_color_scale <- function(data, color_by, color_mode, color_range, height_ra
     if (is.null(color_range) && any(valid)) {
       if (missing) values <- values[valid]
       color_range <- c(min(values), max(values))
-      if (color_range[1] != color_range[2]) check_cloud_limits(color_range, range_name)
+      if (color_range[1] != color_range[2]) check_cloud_limits(color_range, "color_range")
     }
   }
   if (!is.null(color_range) && color_range[1] == color_range[2]) {
