@@ -67,9 +67,12 @@ and SVG exports, axes, grid lines, labels, and guides are vector graphics
 while the point layer remains an embedded raster.
 }
 \examples{
-cloud <- data.frame(X = c(0, 1, 2), Y = c(0, 1, 0), Z = c(0, 3, 6))
+\dontshow{if (requireNamespace("lidR", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
+cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
 p <- plot_lidar(cloud, render = render_options(panel_px = 128))
 out <- tempfile(fileext = ".png")
 plot_save(p, out)
 unlink(out)
+\dontshow{\}) # examplesIf}
 }

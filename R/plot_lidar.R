@@ -49,24 +49,21 @@
 #' as the \code{plot} argument to \code{ggplot2::ggsave()}, if installed. In
 #' vector formats such as PDF and SVG, the point layer remains rasterized.
 #'
-#' @examples
-#' cloud <- data.frame(
-#'   X = c(700001, 700002, 700003, 700004),
-#'   Y = c(5200001, 5200002, 5200001, 5200002),
-#'   Z = c(0, 3, 6, 8),
-#'   tree_id = c(1L, 1L, 2L, 2L)
-#' )
-#' preview_render <- render_options(panel_px = 256)
+#' @examplesIf requireNamespace("lidR", quietly = TRUE)
+#' las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
+#' cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
+#' preview_render <- render_options(panel_px = 200)
 #' plot_lidar(data = cloud, render = preview_render)
 #' tree_figure <- plot_lidar(
-#'   cloud, points = point_style(color_by = "tree_id", color_mode = "categorical"),
+#'   cloud,
+#'   points = point_style(color_by = "treeID", color_mode = "categorical"),
 #'   render = preview_render
 #' )
 #' comparison <- plot_lidar(
 #'   data = cloud, render = preview_render,
 #'   points = point_style(size_px = 4, guide = color_guide(title = "Height (m)")),
 #'   axes = axis_style(z_label = "Height (m)"),
-#'   facets = facet_by("tree_id", ncol = 2)
+#'   facets = facet_by("Classification", ncol = 2)
 #' )
 #' @export
 plot_lidar <- function(data, points = NULL, camera = NULL, axes = NULL,

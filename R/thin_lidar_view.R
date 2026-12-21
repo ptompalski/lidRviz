@@ -34,8 +34,9 @@
 #' using the new attribute's full colour range for continuous colouring or
 #' a shared named palette for comparable categorical colours.
 #'
-#' @examples
-#' cloud <- data.frame(X = c(0, 0, 1), Y = c(0, 0, 1), Z = c(2, 2, 5))
+#' @examplesIf requireNamespace("lidR", quietly = TRUE)
+#' las_file <- system.file("extdata", "MixedConifer.laz", package = "lidR")
+#' cloud <- lidR::clip_circle(lidR::readLAS(las_file), 481305, 3812966, 10)
 #' preview <- thin_lidar_view(cloud, panel_px = 128)
 #' do.call(plot_lidar, preview)
 #' @useDynLib lidRviz, .registration = TRUE
