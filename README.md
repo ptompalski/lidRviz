@@ -170,3 +170,11 @@ above took ~16 seconds, and rendering it with thinning took ~29 seconds
 at the default resolution with 2 px points. Without thinning, a
 2-million-point subset took ~158 seconds. At that rate, rendering the
 full scan without thinning would take about two hours.
+
+## License
+
+`lidRviz` is released under the GNU General Public License v3.0 (GPL-3).
+See [LICENSE](LICENSE) for details.
+
+Copyright (c) His Majesty the King in Right of Canada, as represented by
+the Minister of Natural Resources, 2026.
