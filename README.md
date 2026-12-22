@@ -4,7 +4,7 @@
 # lidRviz
 
 `lidRviz` makes reproducible, publication-ready figures of lidar point
-clouds with `lidR`.
+clouds and surface models with `lidR`.
 
 I built it because I got tired of taking screenshots in CloudCompare or
 fighting the limitations of `ggplot2` and `rgl`, only to have Reviewer 2
@@ -151,6 +151,91 @@ plot_cloud(
 ```
 
 ![](docs/plot-cloud-transect.png)
+
+## Surface models
+
+`plot_surface()` plots digital elevation models (DEM), digital surface
+models (DSM), and canopy height models (CHM) from `terra::SpatRaster`
+objects, numeric matrices, or regular-grid data frames (`X`, `Y`, `Z`).
+It shares `camera_view()`, `axis_style()`, `plot_frame()`,
+`color_guide()`, `render_options()`, `facet_by()`, and `save_plot()`
+with `plot_cloud()`, with surface-specific options in `surface_style()`.
+
+The examples below rasterize the same 30 × 30 m UAV clip into a 0.20 m
+canopy height model and plot it with default hillshading, ray-traced
+shading with solid side walls (`sides = TRUE`), and draped individual
+tree IDs (`color_by`).
+
+![](docs/plot-surface-examples.png)
+
+``` r
+chm <- lidR::rasterize_canopy(
+  pointcloud,
+  res = 0.20,
+  algorithm = lidR::p2r(subcircle = 0.08, na.fill = lidR::knnidw())
+)
+
+# Height with default directional hillshading
+plot_surface(chm)
+
+# Ray-traced cast shadows, ambient occlusion, and perimeter side walls
+plot_surface(
+  chm,
+  surface = surface_style(shading = "rayshader", sides = TRUE)
+)
+
+# Drape a categorical raster (e.g. segmented tree IDs) onto the 3D surface
+plot_surface(
+  chm,
+  surface = surface_style(
+    color_by = tree_id_raster,
+    color_mode = "categorical",
+    shading = "rayshader"
+  )
+)
+```
+
+### Surface shading
+
+`surface_style(shading = ...)` supports `"none"`, `"hillshade"`
+(default), `"edl"`, `"combined"` (hillshade + Eye-Dome Lighting), and
+`"rayshader"` (cast shadows and sky ambient occlusion via the optional
+`rayshader` package). Use `light_azimuth` and `light_elevation` to
+adjust illumination, and `z_scale` for vertical exaggeration while
+keeping Z tick labels in true metres.
+
+![](docs/plot-surface-shading.png)
+
+``` r
+plot_surface(chm, surface = surface_style(shading = "none"))
+plot_surface(chm, surface = surface_style(shading = "hillshade"))
+plot_surface(chm, surface = surface_style(shading = "combined"))
+plot_surface(chm, surface = surface_style(shading = "rayshader"))
+```
+
+### Faceting multi-layer rasters
+
+Pass a multi-layer `terra::SpatRaster` with `facets = facet_by("layer")`
+to compare surfaces in a shared spatial frame, camera view, and colour
+scale.
+
+![](docs/plot-surface-facets.png)
+
+``` r
+chm_stack <- c(chm_020, chm_050, chm_100)
+names(chm_stack) <- c("0.20 m CHM", "0.50 m CHM", "1.00 m CHM")
+
+plot_surface(
+  chm_stack,
+  surface = surface_style(
+    shading = "rayshader",
+    sides = TRUE,
+    color_range = c(0, 40),
+    guide = color_guide(title = "Height (m)", breaks = seq(0, 40, 10))
+  ),
+  facets = facet_by("layer", ncol = 3)
+)
+```
 
 ## View thinning for faster plotting
 
