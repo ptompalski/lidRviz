@@ -18,8 +18,9 @@ plot_panes_grob <- function(settings, project) {
   if (!show_grid && !show_panes) return(grid::nullGrob(name = "plot-panes"))
   h <- settings$plot_width / 2
   mid <- mean(settings$zlim)
-  b <- settings$zlim[1] - mid
-  t <- settings$zlim[2] - mid
+  z_scale <- frame_z_scale(settings)
+  b <- (settings$zlim[1] - mid) * z_scale
+  t <- (settings$zlim[2] - mid) * z_scale
   pane <- function(xyz, fill) {
     uv <- project(xyz)
     grid::polygonGrob(uv[, 1], uv[, 2], gp = grid::gpar(fill = fill, col = "#e0e3e6"))
@@ -33,7 +34,7 @@ plot_panes_grob <- function(settings, project) {
     pane(rbind(c(-h, b, -h), c(-h, b, h), c(-h, t, h), c(-h, t, -h)), "#f3f4f5"),
     pane(rbind(c(-h, b, -h), c(h, b, -h), c(h, b, h), c(-h, b, h)), "#f5f6f7")
   )
-  vertical <- if (show_grid) lapply(settings$z_ticks - mid, function(z) {
+  vertical <- if (show_grid) lapply((settings$z_ticks - mid) * z_scale, function(z) {
     grid::gList(segment(c(-h, z, h), c(-h, z, -h), "#b9bfc4"),
                 segment(c(-h, z, -h), c(h, z, -h), "#b9bfc4"))
   })
@@ -114,8 +115,9 @@ plot_axes_grob <- function(settings, project, show_titles = FALSE, height_title_
     ))
   }
   h <- settings$plot_width / 2
-  b <- settings$zlim[1] - mean(settings$zlim)
-  t <- settings$zlim[2] - mean(settings$zlim)
+  z_scale <- frame_z_scale(settings)
+  b <- (settings$zlim[1] - mean(settings$zlim)) * z_scale
+  t <- (settings$zlim[2] - mean(settings$zlim)) * z_scale
   y_ticks <- if (is.null(settings$y_ticks)) settings$x_ticks else settings$y_ticks
   x_label <- if (show_titles) "X (m)" else axes$x_label
   y_label <- if (show_titles) "Y (m)" else axes$y_label

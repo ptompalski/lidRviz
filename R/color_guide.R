@@ -1,9 +1,9 @@
-#' Add a guide for point colours
+#' Add a guide for point or surface colours
 #'
-#' The guide uses the scale that mapped the point colours, before Eye-Dome
-#' Lighting. It shows a colour bar for a continuous attribute or a key for
-#' each observed category. Constant attributes use a single key. Missing
-#' values get a grey key when present.
+#' The guide uses the scale that mapped the colours, before shading. It shows a
+#' colour bar for a continuous attribute or a key for each observed category.
+#' Constant attributes use a single key. Missing values get a grey key when
+#' present.
 #'
 #' @param title Guide title. NULL uses the name of the colour attribute; an
 #'   empty string omits the title.
@@ -13,7 +13,7 @@
 #' @param ncol Number of columns for categorical keys. NULL uses enough
 #'   columns for at most 12 keys per column.
 #' @return A settings object for the \code{guide} argument of
-#'   \code{\link{point_style}}.
+#'   \code{\link{point_style}} or \code{\link{surface_style}}.
 #' @export
 color_guide <- function(title = NULL, breaks = NULL, ncol = NULL) {
   check_cloud_label(title, "title")

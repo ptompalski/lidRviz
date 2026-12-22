@@ -2,7 +2,7 @@
 % Please edit documentation in R/color_guide.R
 \name{color_guide}
 \alias{color_guide}
-\title{Add a guide for point colours}
+\title{Add a guide for point or surface colours}
 \usage{
 color_guide(title = NULL, breaks = NULL, ncol = NULL)
 }
@@ -19,11 +19,11 @@ columns for at most 12 keys per column.}
 }
 \value{
 A settings object for the \code{guide} argument of
-  \code{\link{point_style}}.
+  \code{\link{point_style}} or \code{\link{surface_style}}.
 }
 \description{
-The guide uses the scale that mapped the point colours, before Eye-Dome
-Lighting. It shows a colour bar for a continuous attribute or a key for
-each observed category. Constant attributes use a single key. Missing
-values get a grey key when present.
+The guide uses the scale that mapped the colours, before shading. It shows a
+colour bar for a continuous attribute or a key for each observed category.
+Constant attributes use a single key. Missing values get a grey key when
+present.
 }

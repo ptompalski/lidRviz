@@ -2,25 +2,28 @@
 % Please edit documentation in R/cloud_layout.R
 \name{facet_by}
 \alias{facet_by}
-\title{Facet a point cloud into comparable panels}
+\title{Facet a point cloud or surface into comparable panels}
 \usage{
 facet_by(by, ncol = NULL)
 }
 \arguments{
-\item{by}{Name of a numeric, character, factor, or logical column. Values
-must be finite and non-missing; character and factor labels cannot be
-empty. Panels follow factor level order or sorted value order.}
+\item{by}{Name of a numeric, character, factor, or logical column, or
+\code{"layer"} when faceting a multi-layer \pkg{terra} \code{SpatRaster}
+with \code{\link{plot_surface}}. Values must be finite and non-missing;
+character and factor labels cannot be empty. Panels follow factor level
+order or sorted value order.}
 
 \item{ncol}{Maximum number of panels per row. NULL chooses a roughly
 square arrangement.}
 }
 \value{
 A settings object for the \code{facets} argument of
-  \code{\link{plot_cloud}}.
+  \code{\link{plot_cloud}} or \code{\link{plot_surface}}.
 }
 \description{
-Each observed value of an attribute gets a panel. Frame bounds and colour
-scales are determined from the full cloud before splitting, so the panels
-share one spatial scale, camera, and colour mapping. If requested, one
-colour guide describes all panels.
+Each observed value of an attribute (or each layer of a multi-layer
+\code{SpatRaster}) gets a panel. Frame bounds and colour scales are
+determined from the full input before splitting, so the panels share one
+spatial scale, camera, and colour mapping. If requested, one colour guide
+describes all panels.
 }

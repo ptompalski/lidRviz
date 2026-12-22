@@ -48,8 +48,14 @@ cloud_camera_frame <- function(settings, options) {
   list(camera = camera, frame = frame)
 }
 
+frame_z_scale <- function(settings) {
+  if (is.null(settings$z_scale)) 1 else settings$z_scale
+}
+
 plot_box_corners <- function(settings) {
   half <- settings$plot_width / 2
-  as.matrix(expand.grid(x = c(-half, half), y = settings$zlim - mean(settings$zlim),
+  z_scale <- frame_z_scale(settings)
+  as.matrix(expand.grid(x = c(-half, half),
+                        y = (settings$zlim - mean(settings$zlim)) * z_scale,
                         z = c(-half, half)))
 }

@@ -20,12 +20,14 @@ Depends: R (>= 4.1.0)
 Imports:
     grDevices,
     grid,
+    png,
     ragg,
     rayvertex (>= 0.15.0),
     viridisLite
 Suggests:
     lidR,
-    png,
+    rayshader,
+    terra,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2

@@ -1,7 +1,8 @@
-#' Reusable point, camera, axis, frame, and rendering settings
+#' Reusable point, surface, camera, axis, frame, and rendering settings
 #'
-#' Pass these components to \code{\link{plot_cloud}} to reuse settings across
-#' figures. Omitted point, camera, and frame settings use the plot defaults.
+#' Pass these components to \code{\link{plot_cloud}} or
+#' \code{\link{plot_surface}} to reuse settings across figures. Omitted point,
+#' surface, camera, and frame settings use the plot defaults.
 #'
 #' @param size_px Point diameter in pixels at native size, a whole number from
 #'   1 to 8. Defaults to 5.
@@ -16,27 +17,54 @@
 #' @param fov Perspective field of view in degrees (5 to 60). Larger values
 #'   exaggerate perspective. NULL keeps the default mild view (about 14.25
 #'   degrees). Do not supply \code{fov} for an orthographic camera.
-#' @param color_by Name of the column used to colour points. Defaults to
-#'   \code{"Z"} (height above ground).
+#' @param color_by For \code{point_style()}, name of the column used to colour
+#'   points (default \code{"Z"}). For \code{surface_style()}, \code{"Z"} (the
+#'   default) colours by surface elevation/height; otherwise supply a column
+#'   name (for data frame inputs), a layer name (for multi-layer
+#'   \code{SpatRaster} inputs), or a matching single-layer \code{SpatRaster} or
+#'   matrix to drape over the surface.
 #' @param color_mode One of \code{"auto"}, \code{"continuous"}, or
 #'   \code{"categorical"}. The default, \code{"auto"}, treats numeric
 #'   columns as continuous and factors, character, and logical columns as
 #'   categorical. Use \code{"categorical"} for numeric IDs or class codes.
 #' @param color_range The lower and upper limits for continuous colouring.
-#'   Values outside these limits use the nearest endpoint colour. Defaults
-#'   to the finite data range, except for \code{"Z"}, which uses explicit
-#'   \code{zlim} or the data range extended to include -0.5 m and 0 m,
-#'   with its lower limit raised to zero if the upper limit is positive.
-#'   Automatic frame padding does not affect the colour scale. A constant
-#'   attribute with a zero-width colour range uses a middle palette colour.
+#'   Values outside these limits use the nearest endpoint colour. In
+#'   \code{\link{plot_cloud}}, defaults to the finite data range, except for
+#'   \code{"Z"}, which uses explicit \code{zlim} or the data range extended to
+#'   include -0.5 m and 0 m, with its lower limit raised to zero if the upper
+#'   limit is positive. In \code{\link{plot_surface}}, defaults to explicit
+#'   \code{zlim} (when colouring by \code{"Z"}) or the finite data range
+#'   without anchoring to zero. Automatic frame padding does not affect the
+#'   colour scale. A constant attribute with a zero-width colour range uses a
+#'   middle palette colour.
 #' @param palette Opaque R colours. For continuous colouring, supply at least
 #'   two colours ordered from low to high (default: Viridis). For categorical
 #'   colouring, the default is a qualitative palette. An unnamed palette
 #'   needs at least one colour per observed category, assigned in sorted
 #'   order (factor level order for factors). Use names matching category
-#'   values to keep colours consistent across clouds.
-#' @param guide An optional \code{\link{color_guide}()} for the point colours.
-#'   NULL omits the guide.
+#'   values to keep colours consistent across clouds or surfaces.
+#' @param guide An optional \code{\link{color_guide}()} for the point or
+#'   surface colours. NULL omits the guide.
+#' @param shading Surface shading mode for \code{surface_style()}:
+#'   \code{"hillshade"} (default, directional diffuse lighting from surface
+#'   normals), \code{"combined"} (directional hillshade plus Eye-Dome
+#'   Lighting), \code{"edl"} (Eye-Dome Lighting only), \code{"rayshader"}
+#'   (directional hillshade plus ray-traced cast shadows and sky ambient
+#'   occlusion via optional package \pkg{rayshader}), or \code{"none"}
+#'   (unshaded palette colours).
+#' @param light_azimuth Illumination azimuth in degrees clockwise from north
+#'   (0 to 360) for surface hillshading. Defaults to 225 (southwest, upper-left
+#'   relative to the default camera).
+#' @param light_elevation Illumination elevation in degrees above horizontal
+#'   (0 to 90) for surface hillshading. Defaults to 45.
+#' @param sides Logical; if \code{TRUE}, add vertical side walls around the
+#'   surface perimeter down to the bottom of the frame (\code{zlim[1]}).
+#'   Defaults to \code{FALSE}.
+#' @param side_color Single opaque R colour for the side walls when
+#'   \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.
+#' @param z_scale Positive vertical exaggeration factor for
+#'   \code{\link{plot_surface}} (default 1). Scales the displayed vertical
+#'   dimension and frame while keeping Z axis tick labels in true metres.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
 #'   frame are omitted. Horizontal positions are distances within the frame.
@@ -47,30 +75,30 @@
 #' @param text_color Colour of the axes, tick marks, and labels.
 #' @param show_tick_labels Logical; show the numeric tick labels. Tick marks
 #'   and grid lines are unaffected.
-#' @param panel_px Reference side length in pixels for rasterizing each panel's
-#'   point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
-#'   sets the final panel dimensions without changing the point diameter.
-#'   Increase \code{panel_px} when exporting large high-DPI figures with
-#'   \code{\link{save_plot}()}. Facet labels and the guide take additional
-#'   space in exported figures.
-#' @param view_thinning \code{"auto"} (default) thins panels with more than
-#'   500,000 input points. \code{TRUE} always thins and \code{FALSE} never
-#'   thins. Each panel keeps the nearest point per screen-space cell, using
-#'   a finer grid for smaller points or larger \code{panel_px}.
+#' @param panel_px Reference side length in pixels for rasterizing each panel,
+#'   a whole number from 128 to 3000 (default 900). Auto-fitting sets the final
+#'   panel dimensions without changing point diameter. Increase \code{panel_px}
+#'   when exporting large high-DPI figures with \code{\link{save_plot}()}.
+#'   Facet labels and the guide take additional space in exported figures.
+#' @param view_thinning \code{"auto"} (default) thins dense point clouds (more
+#'   than 500,000 points) or large surface grids (more than 160,000 cells) at
+#'   render time. \code{TRUE} always thins/downsamples and \code{FALSE} never
+#'   does.
 #' @param center The centre of the square plot frame, as an \code{X, Y} pair
 #'   in the input coordinate system. Defaults to the midpoint of the input's
 #'   XY bounds.
 #' @param plot_width The side length of the square plot frame, in metres. By
-#'   default, the smallest square around \code{center} that encloses the cloud
+#'   default, the smallest square around \code{center} that encloses the data
 #'   is padded on each side by 5\% of its width. If all XY coordinates are at
 #'   the centre, the default width is 1 m.
 #' @param zlim The lower and upper bounds of the vertical frame, in metres.
-#'   Defaults to the cloud's height range with 5\% of its span added at each
-#'   end. For a constant height, the margin is 5\% of the enclosing square's
+#'   Defaults to the data's Z range with 5\% of its span added at each end.
+#'   For a constant height, the margin is 5\% of the enclosing square's
 #'   unpadded width (using at least 1 m as the reference width).
 #' @return A settings object for the corresponding argument to
-#'   \code{\link{plot_cloud}} (and \code{\link{thin_cloud_view}} for
-#'   \code{camera_view} and \code{plot_frame}).
+#'   \code{\link{plot_cloud}} or \code{\link{plot_surface}} (and
+#'   \code{\link{thin_cloud_view}} for \code{camera_view} and
+#'   \code{plot_frame}).
 #'
 #' @name plot_components
 NULL
@@ -83,6 +111,33 @@ point_style <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
   cloud_component("point_style", point_px = size_px, color_by = color_by,
                   color_mode = color_mode, color_range = color_range, palette = palette,
                   guide = guide)
+}
+
+#' @rdname plot_components
+#' @export
+surface_style <- function(color_by = NULL, color_mode = NULL, color_range = NULL,
+                          palette = NULL, guide = NULL, shading = NULL,
+                          light_azimuth = NULL, light_elevation = NULL,
+                          sides = NULL, side_color = NULL, z_scale = NULL) {
+  check_cloud_component(guide, "color_guide", "guide")
+  if (!is.null(shading)) {
+    shading <- match.arg(shading, c("hillshade", "combined", "edl", "rayshader", "none"))
+  }
+  if (!is.null(light_azimuth)) check_cloud_number(light_azimuth, "light_azimuth", 0, 360)
+  if (!is.null(light_elevation)) check_cloud_number(light_elevation, "light_elevation", 0, 90)
+  if (!is.null(sides) && !identical(sides, TRUE) && !identical(sides, FALSE)) {
+    stop("`sides` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.null(side_color)) {
+    side_color <- opaque_point_palette(side_color)
+    if (length(side_color) != 1L) stop("`side_color` must be a single colour.", call. = FALSE)
+  }
+  if (!is.null(z_scale)) check_cloud_number(z_scale, "z_scale", .Machine$double.eps, Inf)
+  cloud_component("surface_style", color_by = color_by, color_mode = color_mode,
+                  color_range = color_range, palette = palette, guide = guide,
+                  shading = shading, light_azimuth = light_azimuth,
+                  light_elevation = light_elevation, sides = sides,
+                  side_color = side_color, z_scale = z_scale)
 }
 
 #' @rdname plot_components

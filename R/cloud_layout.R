@@ -1,17 +1,20 @@
-#' Facet a point cloud into comparable panels
+#' Facet a point cloud or surface into comparable panels
 #'
-#' Each observed value of an attribute gets a panel. Frame bounds and colour
-#' scales are determined from the full cloud before splitting, so the panels
-#' share one spatial scale, camera, and colour mapping. If requested, one
-#' colour guide describes all panels.
+#' Each observed value of an attribute (or each layer of a multi-layer
+#' \code{SpatRaster}) gets a panel. Frame bounds and colour scales are
+#' determined from the full input before splitting, so the panels share one
+#' spatial scale, camera, and colour mapping. If requested, one colour guide
+#' describes all panels.
 #'
-#' @param by Name of a numeric, character, factor, or logical column. Values
-#'   must be finite and non-missing; character and factor labels cannot be
-#'   empty. Panels follow factor level order or sorted value order.
+#' @param by Name of a numeric, character, factor, or logical column, or
+#'   \code{"layer"} when faceting a multi-layer \pkg{terra} \code{SpatRaster}
+#'   with \code{\link{plot_surface}}. Values must be finite and non-missing;
+#'   character and factor labels cannot be empty. Panels follow factor level
+#'   order or sorted value order.
 #' @param ncol Maximum number of panels per row. NULL chooses a roughly
 #'   square arrangement.
 #' @return A settings object for the \code{facets} argument of
-#'   \code{\link{plot_cloud}}.
+#'   \code{\link{plot_cloud}} or \code{\link{plot_surface}}.
 #' @export
 facet_by <- function(by, ncol = NULL) {
   if (!is.character(by) || length(by) != 1L || is.na(by) || !nzchar(by)) {
@@ -175,12 +178,14 @@ cloud_facet_grob <- function(panels, layout) {
 
 #' Save a rendered LiDAR plot to a file
 #'
-#' Export a \code{\link{plot_cloud}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
+#' Export a \code{\link{plot_cloud}()} or \code{\link{plot_surface}()} figure
+#' to PNG, JPEG, TIFF, PDF, or SVG.
 #' With no explicit dimensions or \code{dpi}, raster files are written at their
 #' exact 1:1 native pixel size and vector files use the matching auto-fitted
 #' physical size in inches.
 #'
-#' @param plot A plot object returned by \code{\link{plot_cloud}()}.
+#' @param plot A plot object returned by \code{\link{plot_cloud}()} or
+#'   \code{\link{plot_surface}()}.
 #' @param file Output path in an existing directory. The format is inferred
 #'   from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
 #'   \code{.tif}, \code{.tiff}, \code{.pdf}, or \code{.svg}). An existing file
@@ -230,7 +235,8 @@ save_plot <- function(plot, file, width = NULL, height = NULL,
                       bg = "white", ...) {
   export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
   if (is.null(export)) {
-    stop("`plot` must be a plot object returned by `plot_cloud()`.", call. = FALSE)
+    stop("`plot` must be a plot object returned by `plot_cloud()` or `plot_surface()`.",
+         call. = FALSE)
   }
   target <- cloud_export_path(file)
   units <- match.arg(units)
