@@ -9,3 +9,5 @@
 /src/*.o
 /src/*.so
 /src/*.dll
+/renv.lock
+/docs/experiments.md

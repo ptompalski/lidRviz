@@ -1,17 +1,14 @@
 Package: lidRviz
 Title: High-Quality Visualization of Point Cloud Data
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: c(
     person("Piotr", "Tompalski", role = c("aut", "cre"),
            email = "piotr.tompalski@nrcan-rncan.gc.ca"),
     person("His Majesty the King in Right of Canada, as represented by the Minister of Natural Resources",
            role = "cph")
     )
-Description: Create high-quality, reproducible visualizations of LiDAR point
-    cloud data from R scripts. Render height-normalized clouds with consistent
-    camera and colour settings, metre axes, and Eye-Dome
-    Lighting. Compose figures with grid graphics or export PNG images without
-    an interactive graphics session.
+Description: Create reproducible, publication-quality visualizations of point
+    cloud data from R scripts without an interactive graphics session.
 License: GPL-3
 URL: https://github.com/ptompalski/lidRviz
 BugReports: https://github.com/ptompalski/lidRviz/issues
