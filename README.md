@@ -154,153 +154,53 @@ plot_cloud(
 
 ## Surface models
 
-`plot_surface()` plots digital elevation models (DEM), digital surface
-models (DSM), canopy height models (CHM), and triangulated irregular
-networks (TIN) from `terra::SpatRaster` objects, numeric matrices,
-regular-grid data frames (`X`, `Y`, `Z`), or `surface_tin()` meshes. It
-shares `camera_view()`, `axis_style()`, `plot_frame()`, `color_guide()`,
-`render_options()`, `facet_by()`, and `save_plot()` with `plot_cloud()`,
-with surface-specific options in `surface_style()`.
-
-All surface examples below use the same 70 × 70 m normalized clip from
-`lidR`’s built-in `MixedConifer.laz` dataset, which includes
-pre-segmented `treeID` values. The first figure compares a 0.5 m canopy
-height model with default hillshading, ray-traced shading with solid
-side walls (`sides = TRUE`), and draped individual tree IDs
-(`color_by`).
+`plot_surface()` renders DEMs, DSMs, canopy height models (CHMs), and
+triangulated surfaces (`surface_tin()`) using the same camera, axis,
+colour guide, and export options as `plot_cloud()`. The examples below
+use a 70 × 70 m clip from `lidR`’s built-in `MixedConifer.laz` dataset,
+showing regular-grid CHMs (top row) alongside faceted matte surfaces and
+TINs with a shadowed base plane (bottom row).
 
 ![](docs/plot-surface-examples.png)
 
 ``` r
-mc <- lidR::readLAS(system.file("extdata", "MixedConifer.laz", package = "lidR")) |>
-  lidR::normalize_height(lidR::tin()) |>
-  lidR::filter_poi(Z >= 0 & Z <= 35)
-cx <- mean(range(mc$X))
-cy <- mean(range(mc$Y))
-las <- lidR::filter_poi(mc, abs(X - cx) <= 35 & abs(Y - cy) <= 35)
-
-chm <- lidR::rasterize_canopy(
-  las,
-  res = 0.5,
-  algorithm = lidR::p2r(subcircle = 0.2, na.fill = lidR::tin())
-)
-
-# Height with default directional hillshading
+# Default hillshading
 plot_surface(chm)
 
-# Ray-traced cast shadows, ambient occlusion, and perimeter side walls
+# Ray-traced shadows, ambient occlusion, and perimeter side walls
+plot_surface(chm, surface = surface_style(shading = "rayshader", sides = TRUE))
+
+# Drape a categorical raster (e.g., segmented tree IDs) onto the surface
 plot_surface(
   chm,
-  surface = surface_style(shading = "rayshader", sides = TRUE)
+  surface = surface_style(color_by = tree_id_raster, color_mode = "categorical",
+                          shading = "rayshader")
 )
 
-# Drape a categorical raster (segmented tree IDs) onto the 3D surface
-tree_id_raster <- lidR::pixel_metrics(
-  lidR::filter_poi(las, !is.na(treeID) & Classification != 2L),
-  ~list(treeID = treeID[which.max(Z)]),
-  res = chm
-)
+# Faceted matte TIN floating above a shadowed base plane
+tin <- surface_tin(las, res = 1, min_z = 2)
 plot_surface(
-  chm,
-  surface = surface_style(
-    color_by = tree_id_raster,
-    color_mode = "categorical",
-    shading = "rayshader"
-  )
+  tin,
+  surface = surface_style(color = "#F4F5F7", flat = TRUE,
+                          shading = "matte", base_plane = TRUE),
+  axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
 )
 ```
 
-### Surface shading and TINs
+Use `surface_style()` to choose a shading mode (`"hillshade"`,
+`"combined"`, `"rayshader"`, `"matte"`, `"edl"`, or `"none"`) and tune
+contrast with `shading_strength`, lighting angles, side walls, or a base
+plane; see `?surface_style` for all options.
 
-`surface_style(shading = ...)` supports `"none"`, `"hillshade"`
-(default), `"edl"`, `"combined"` (hillshade + Eye-Dome Lighting),
-`"matte"` (soft studio lighting for faceted or constant-colour
-surfaces), and `"rayshader"` (cast shadows and sky ambient occlusion via
-the optional `rayshader` package). You can also build a 2D Delaunay
-triangulated canopy surface directly from a `lidR` LAS object or data
-frame with `surface_tin()`, optionally keeping the highest point per
-grid cell (`res`) and dropping low returns (`min_z`) or long boundary
-triangles (`max_edge`). Combine `flat = TRUE` (per-triangle faceted
-normals), `shading = "matte"`, and `base_plane = TRUE` (a floating-sheet
-horizontal reference plane with a soft under-surface shadow) on either a
-regular-grid CHM or a `surface_tin()` mesh, adjust illumination and
-contrast with `light_azimuth`, `light_elevation`, and
-`shading_strength`, and use `plot_frame(z_scale = ...)` for vertical
-exaggeration while keeping Z tick labels in true metres.
+### Multi-layer surfaces
 
-![](docs/plot-surface-shading.png)
-
-``` r
-# Top row: shading modes on a 0.5 m CHM
-plot_surface(chm, surface = surface_style(shading = "none"))
-plot_surface(chm, surface = surface_style(shading = "combined"))
-plot_surface(chm, surface = surface_style(shading = "rayshader"))
-
-# Bottom row: faceted matte CHM and TIN surfaces with a shadowed base plane
-chm_2m <- lidR::rasterize_canopy(
-  las,
-  res = 2.0,
-  algorithm = lidR::pitfree(thresholds = c(0, 5, 10, 15, 20), max_edge = c(0, 3))
-)
-tin <- surface_tin(las, res = 2.2, min_z = 2)
-no_axes <- axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
-
-plot_surface(
-  chm_2m,
-  surface = surface_style(
-    color = "#F4F5F7",
-    flat = TRUE,
-    shading = "matte",
-    base_plane = TRUE
-  ),
-  axes = no_axes,
-  render = render_options(edl_strength = 6)
-)
-
-plot_surface(
-  tin,
-  surface = surface_style(
-    color = "#F4F5F7",
-    flat = TRUE,
-    shading = "matte",
-    base_plane = TRUE,
-    base_color = "#7E828A"
-  ),
-  axes = no_axes,
-  render = render_options(edl_strength = 6)
-)
-
-plot_surface(
-  tin,
-  surface = surface_style(
-    color_by = "Z",
-    flat = TRUE,
-    shading = "matte",
-    base_plane = TRUE
-  ),
-  render = render_options(edl_strength = 6)
-)
-```
-
-### Faceting multi-layer rasters
-
-Pass a multi-layer `terra::SpatRaster` with `facets = facet_by("layer")`
-to compare surfaces in a shared spatial frame, camera view, and colour
+Pass a multi-layer `terra::SpatRaster` with `facet_by("layer")` to
+compare surfaces on a shared spatial frame, camera view, and colour
 scale.
 
 ![](docs/plot-surface-facets.png)
 
 ``` r
-chm_100 <- lidR::rasterize_canopy(
-  las, res = 1.0, algorithm = lidR::p2r(subcircle = 0.2, na.fill = lidR::tin())
-) |> terra::resample(chm, method = "bilinear")
-chm_200 <- lidR::rasterize_canopy(
-  las, res = 2.0, algorithm = lidR::p2r(subcircle = 0.2, na.fill = lidR::tin())
-) |> terra::resample(chm, method = "bilinear")
-
-chm_stack <- c(chm, chm_100, chm_200)
-names(chm_stack) <- c("0.5 m CHM", "1.0 m CHM", "2.0 m CHM")
-
 plot_surface(
   chm_stack,
   surface = surface_style(
@@ -315,58 +215,26 @@ plot_surface(
 
 ## Combining point clouds and surfaces
 
-Use the pipeable `lidRviz()` scene builder to combine multiple point
-clouds and surfaces in a single 3D figure with true depth occlusion and
-per-layer transparency (`alpha`). Shared settings are configured with
-`set_camera()`, `set_axes()`, `set_frame()`, `set_render()`, and
-`set_facets()`.
+Use the pipeable `lidRviz()` scene builder to combine point clouds and
+surfaces in one 3D figure with true depth occlusion and per-layer
+transparency (`alpha`).
 
 ![](docs/plot-scene-cloud-chm.png)
 
 ``` r
-las_50 <- lidR::filter_poi(mc, abs(X - cx) <= 25 & abs(Y - cy) <= 25)
-chm_15m <- lidR::rasterize_canopy(
-  las_50,
-  res = 1.5,
-  algorithm = lidR::p2r(subcircle = 0.25, na.fill = lidR::tin())
-)
-chm_50 <- lidR::rasterize_canopy(
-  las_50,
-  res = 0.5,
-  algorithm = lidR::p2r(subcircle = 0.25, na.fill = lidR::tin())
-) |>
-  terra::focal(w = 3, fun = mean, na.rm = TRUE)
-
 # Left: semi-transparent teal points under a faceted matte CHM
 lidRviz() |>
   add_cloud(las_50, size_px = 4, color = "#1B6E66", alpha = 0.55) |>
-  add_surface(
-    chm_15m,
-    color = "#F3F0EA",
-    shading = "matte",
-    flat = TRUE,
-    alpha = 0.82,
-    light_azimuth = 305,
-    light_elevation = 38
-  ) |>
+  add_surface(chm_15m, color = "#F3F0EA", shading = "matte", flat = TRUE, alpha = 0.82) |>
   set_axes(z_label = "Height (m)") |>
-  set_camera(azimuth = 225, elevation = 24) |>
-  set_render(panel_px = 900L, edl_strength = 12)
+  set_camera(azimuth = 225, elevation = 24)
 
 # Right: low-angle view with charcoal points and a smooth matte CHM
 lidRviz() |>
   add_cloud(las_50, size_px = 4, color = "#2B2F36", alpha = 0.48) |>
-  add_surface(
-    chm_50,
-    color = "#F5F3EE",
-    shading = "matte",
-    alpha = 0.88,
-    light_azimuth = 260,
-    light_elevation = 38
-  ) |>
+  add_surface(chm_50, color = "#F5F3EE", shading = "matte", alpha = 0.88) |>
   set_axes(z_label = "Height (m)") |>
-  set_camera(azimuth = 300, elevation = 15) |>
-  set_render(panel_px = 900L, edl_strength = 12)
+  set_camera(azimuth = 300, elevation = 15)
 ```
 
 `plot_cloud()` and `plot_surface()` remain single-layer shortcuts and
