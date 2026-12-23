@@ -241,16 +241,25 @@ plot_surface(
 
 Use the pipeable `lidRviz()` scene builder to combine multiple point
 clouds and surfaces in a single 3D figure with true depth occlusion and
-optional surface transparency (`alpha`). Shared settings are configured
-with `set_camera()`, `set_axes()`, `set_frame()`, `set_render()`, and
+per-layer transparency (`alpha`). Shared settings are configured with
+`set_camera()`, `set_axes()`, `set_frame()`, `set_render()`, and
 `set_facets()`.
 
+![](docs/plot-scene-cloud-chm.png)
+
 ``` r
+chm <- lidR::rasterize_canopy(
+  las,
+  res = 1,
+  algorithm = lidR::p2r(subcircle = 0.3, na.fill = lidR::tin())
+)
+
 lidRviz() |>
-  add_cloud(pointcloud, size_px = 4, guide = color_guide(title = "Height (m)")) |>
-  add_surface(chm, color = "#6BAED6", alpha = 0.45) |>
-  set_camera(azimuth = 140, elevation = 35) |>
-  set_axes(z_label = "Height (m)")
+  add_cloud(las, size_px = 3, color = "grey70", alpha = 0.5) |>
+  add_surface(chm, color = "#78C679", alpha = 0.7, shading = "combined") |>
+  set_axes(z_label = "Height (m)") |>
+  set_camera(azimuth = 225, elevation = 35) |>
+  set_render(panel_px = 900L)
 ```
 
 `plot_cloud()` and `plot_surface()` remain single-layer shortcuts and
