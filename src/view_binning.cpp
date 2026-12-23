@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <climits>
 
+SEXP composite_layers(SEXP r_list, SEXP g_list, SEXP b_list, SEXP a_list, SEXP posz_list);
+
 namespace {
 
 class Coordinate {
@@ -26,7 +28,8 @@ private:
 };
 
 SEXP view_bin_rows(SEXP x, SEXP y, SEXP z, SEXP origin, SEXP view, SEXP side,
-                   SEXP distance, SEXP perspective, SEXP bins, SEXP candidates) {
+                   SEXP distance, SEXP perspective, SEXP bins, SEXP candidates,
+                   SEXP z_scale) {
     if (XLENGTH(x) > INT_MAX) Rf_error("View thinning supports at most %d points.", INT_MAX);
     const int* indices = Rf_isNull(candidates) ? nullptr : INTEGER(candidates);
     const R_xlen_t count = indices ? XLENGTH(candidates) : XLENGTH(x);
@@ -38,6 +41,7 @@ SEXP view_bin_rows(SEXP x, SEXP y, SEXP z, SEXP origin, SEXP view, SEXP side,
     const int cells = width * width;
     const double eye = Rf_asReal(distance);
     const bool project_perspective = Rf_asLogical(perspective);
+    const double zscale = Rf_asReal(z_scale);
     const double scale = (project_perspective ? eye : 1.0) / Rf_asReal(side);
     auto* rows = reinterpret_cast<int*>(R_alloc(cells, sizeof(int)));
     auto* depths = reinterpret_cast<double*>(R_alloc(cells, sizeof(double)));
@@ -48,7 +52,7 @@ SEXP view_bin_rows(SEXP x, SEXP y, SEXP z, SEXP origin, SEXP view, SEXP side,
         if ((j & ((1 << 20) - 1)) == 0) R_CheckUserInterrupt();
         const R_xlen_t i = indices ? indices[j] - 1 : j;
         const double east = xs[i] - center[0];
-        const double up = zs[i] - center[2];
+        const double up = (zs[i] - center[2]) * zscale;
         const double south = center[1] - ys[i];
         const double depth = eye - (basis[2] * east + basis[5] * up + basis[8] * south);
         const double zoom = project_perspective ? scale / depth : scale;
@@ -77,7 +81,8 @@ SEXP view_bin_rows(SEXP x, SEXP y, SEXP z, SEXP origin, SEXP view, SEXP side,
 }
 
 const R_CallMethodDef call_entries[] = {
-    {"C_view_bin_rows", reinterpret_cast<DL_FUNC>(&view_bin_rows), 10},
+    {"C_view_bin_rows", reinterpret_cast<DL_FUNC>(&view_bin_rows), 11},
+    {"C_composite_layers", reinterpret_cast<DL_FUNC>(&composite_layers), 5},
     {nullptr, nullptr, 0}
 };
 

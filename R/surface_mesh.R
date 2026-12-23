@@ -689,8 +689,8 @@ surface_rayshader_shadow <- function(panel, light_azimuth, light_elevation, z_sc
   pmin(pmax(cast_shade * amb_shade, 0), 1)
 }
 
-render_surface_layer <- function(panel, colors, settings, camera, frame, resolution,
-                                 surface_options, edl_strength) {
+render_surface_buffers <- function(panel, colors, settings, camera, frame, resolution,
+                                   surface_options, edl_strength) {
   shading <- surface_options$shading
   shadow <- if (shading == "rayshader") {
     surface_rayshader_shadow(
@@ -714,5 +714,21 @@ render_surface_layer <- function(panel, colors, settings, camera, frame, resolut
     edl <- eye_dome_shade(depth, buffers$a > 0, frame$side, edl_strength)
     shade <- shade * edl
   }
-  cloud_rgba(buffers, shade = shade)
+  alpha <- if (is.null(surface_options$alpha)) 1 else surface_options$alpha
+  list(
+    r = buffers$r * shade,
+    g = buffers$g * shade,
+    b = buffers$b * shade,
+    a = buffers$a * alpha,
+    positionz = buffers$positionz
+  )
+}
+
+render_surface_layer <- function(panel, colors, settings, camera, frame, resolution,
+                                 surface_options, edl_strength) {
+  buffers <- render_surface_buffers(
+    panel, colors, settings, camera, frame, resolution,
+    surface_options, edl_strength
+  )
+  cloud_rgba(buffers, shade = 1)
 }

@@ -12,18 +12,22 @@
 \usage{
 point_style(
   size_px = NULL,
+  color = NULL,
   color_by = NULL,
   color_mode = NULL,
   color_range = NULL,
   palette = NULL,
+  alpha = NULL,
   guide = NULL
 )
 
 surface_style(
+  color = NULL,
   color_by = NULL,
   color_mode = NULL,
   color_range = NULL,
   palette = NULL,
+  alpha = NULL,
   guide = NULL,
   shading = NULL,
   light_azimuth = NULL,
@@ -37,7 +41,7 @@ camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
 render_options(panel_px = 900L, view_thinning = "auto", edl_strength = 18)
 
-plot_frame(center = NULL, plot_width = NULL, zlim = NULL)
+plot_frame(center = NULL, plot_width = NULL, zlim = NULL, z_scale = NULL)
 
 axis_style(
   x_breaks = NULL,
@@ -58,6 +62,11 @@ axis_style(
 \item{size_px}{Point diameter in pixels at native size, a whole number from
 1 to 8. Defaults to 5.}
 
+\item{color}{Optional single opaque R colour for constant colouring of a
+point cloud or surface layer. Mutually exclusive with attribute colouring
+(\code{color_by}, \code{color_mode}, \code{color_range}, \code{palette},
+and \code{guide}).}
+
 \item{color_by}{For \code{point_style()}, name of the column used to colour
 points (default \code{"Z"}). For \code{surface_style()}, \code{"Z"} (the
 default) colours by surface elevation/height; otherwise supply a column
@@ -72,14 +81,14 @@ categorical. Use \code{"categorical"} for numeric IDs or class codes.}
 
 \item{color_range}{The lower and upper limits for continuous colouring.
 Values outside these limits use the nearest endpoint colour. In
-\code{\link{plot_cloud}}, defaults to the finite data range, except for
-\code{"Z"}, which uses explicit \code{zlim} or the data range extended to
-include -0.5 m and 0 m, with its lower limit raised to zero if the upper
-limit is positive. In \code{\link{plot_surface}}, defaults to explicit
-\code{zlim} (when colouring by \code{"Z"}) or the finite data range
-without anchoring to zero. Automatic frame padding does not affect the
-colour scale. A constant attribute with a zero-width colour range uses a
-middle palette colour.}
+\code{\link{plot_cloud}} / \code{\link{add_cloud}}, defaults to the finite
+data range, except for \code{"Z"}, which uses explicit \code{zlim} or the
+data range extended to include -0.5 m and 0 m, with its lower limit raised
+to zero if the upper limit is positive. In \code{\link{plot_surface}} /
+\code{\link{add_surface}}, defaults to explicit \code{zlim} (when
+colouring by \code{"Z"}) or the finite data range without anchoring to
+zero. Automatic frame padding does not affect the colour scale. A constant
+attribute with a zero-width colour range uses a middle palette colour.}
 
 \item{palette}{Opaque R colours. For continuous colouring, supply at least
 two colours ordered from low to high (default: Viridis). For categorical
@@ -87,6 +96,10 @@ colouring, the default is a qualitative palette. An unnamed palette
 needs at least one colour per observed category, assigned in sorted
 order (factor level order for factors). Use names matching category
 values to keep colours consistent across clouds or surfaces.}
+
+\item{alpha}{Layer opacity in \code{(0, 1]} (default 1, fully opaque). Use
+values below 1 for translucent overlays such as a canopy height model
+draped over a point cloud.}
 
 \item{guide}{An optional \code{\link{color_guide}()} for the point or
 surface colours. NULL omits the guide.}
@@ -113,9 +126,11 @@ Defaults to \code{FALSE}.}
 \item{side_color}{Single opaque R colour for the side walls when
 \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.}
 
-\item{z_scale}{Positive vertical exaggeration factor for
-\code{\link{plot_surface}} (default 1). Scales the displayed vertical
-dimension and frame while keeping Z axis tick labels in true metres.}
+\item{z_scale}{Positive vertical exaggeration factor (default 1). Scales
+the displayed vertical dimension of all layers and the frame while keeping
+Z axis tick labels in true metres. Prefer setting \code{z_scale} in
+\code{\link{plot_frame}()} or \code{\link{set_frame}()}; \code{z_scale}
+in \code{surface_style()} is kept as a fallback for single-surface plots.}
 
 \item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
 Defaults to 151.}
@@ -176,12 +191,14 @@ and grid lines are unaffected.}
 }
 \value{
 A settings object for the corresponding argument to
-  \code{\link{plot_cloud}} or \code{\link{plot_surface}} (and
-  \code{\link{thin_cloud_view}} for \code{camera_view} and
+  \code{\link{lidRviz}}, \code{\link{plot_cloud}}, \code{\link{plot_surface}}
+  (and \code{\link{thin_cloud_view}} for \code{camera_view} and
   \code{plot_frame}).
 }
 \description{
-Pass these components to \code{\link{plot_cloud}} or
-\code{\link{plot_surface}} to reuse settings across figures. Omitted point,
-surface, camera, and frame settings use the plot defaults.
+Pass these components to \code{\link{lidRviz}}, \code{\link{add_cloud}},
+\code{\link{add_surface}}, \code{\link{plot_cloud}}, or
+\code{\link{plot_surface}} (or the \code{set_*()} verbs) to reuse settings
+across figures. Omitted point, surface, camera, and frame settings use the
+plot defaults.
 }

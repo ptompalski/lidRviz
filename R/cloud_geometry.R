@@ -17,9 +17,9 @@ cloud_coordinate_bounds <- function(data) {
   bounds
 }
 
-local_cloud_points <- function(data, center, zlim, rows = NULL) {
+local_cloud_points <- function(data, center, zlim, rows = NULL, z_scale = 1) {
   coordinates <- function(x) if (is.null(rows)) x else x[rows]
-  cbind(x = coordinates(data$X) - center[1], y = coordinates(data$Z) - mean(zlim),
+  cbind(x = coordinates(data$X) - center[1], y = (coordinates(data$Z) - mean(zlim)) * z_scale,
         z = center[2] - coordinates(data$Y))
 }
 

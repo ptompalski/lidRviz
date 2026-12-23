@@ -1,11 +1,20 @@
 #' Reusable point, surface, camera, axis, frame, and rendering settings
 #'
-#' Pass these components to \code{\link{plot_cloud}} or
-#' \code{\link{plot_surface}} to reuse settings across figures. Omitted point,
-#' surface, camera, and frame settings use the plot defaults.
+#' Pass these components to \code{\link{lidRviz}}, \code{\link{add_cloud}},
+#' \code{\link{add_surface}}, \code{\link{plot_cloud}}, or
+#' \code{\link{plot_surface}} (or the \code{set_*()} verbs) to reuse settings
+#' across figures. Omitted point, surface, camera, and frame settings use the
+#' plot defaults.
 #'
 #' @param size_px Point diameter in pixels at native size, a whole number from
 #'   1 to 8. Defaults to 5.
+#' @param color Optional single opaque R colour for constant colouring of a
+#'   point cloud or surface layer. Mutually exclusive with attribute colouring
+#'   (\code{color_by}, \code{color_mode}, \code{color_range}, \code{palette},
+#'   and \code{guide}).
+#' @param alpha Layer opacity in \code{(0, 1]} (default 1, fully opaque). Use
+#'   values below 1 for translucent overlays such as a canopy height model
+#'   draped over a point cloud.
 #' @param azimuth Camera azimuth in degrees clockwise from north (92 to 178).
 #'   Defaults to 151.
 #' @param elevation Camera elevation in degrees above horizontal (5 to 80).
@@ -29,14 +38,14 @@
 #'   categorical. Use \code{"categorical"} for numeric IDs or class codes.
 #' @param color_range The lower and upper limits for continuous colouring.
 #'   Values outside these limits use the nearest endpoint colour. In
-#'   \code{\link{plot_cloud}}, defaults to the finite data range, except for
-#'   \code{"Z"}, which uses explicit \code{zlim} or the data range extended to
-#'   include -0.5 m and 0 m, with its lower limit raised to zero if the upper
-#'   limit is positive. In \code{\link{plot_surface}}, defaults to explicit
-#'   \code{zlim} (when colouring by \code{"Z"}) or the finite data range
-#'   without anchoring to zero. Automatic frame padding does not affect the
-#'   colour scale. A constant attribute with a zero-width colour range uses a
-#'   middle palette colour.
+#'   \code{\link{plot_cloud}} / \code{\link{add_cloud}}, defaults to the finite
+#'   data range, except for \code{"Z"}, which uses explicit \code{zlim} or the
+#'   data range extended to include -0.5 m and 0 m, with its lower limit raised
+#'   to zero if the upper limit is positive. In \code{\link{plot_surface}} /
+#'   \code{\link{add_surface}}, defaults to explicit \code{zlim} (when
+#'   colouring by \code{"Z"}) or the finite data range without anchoring to
+#'   zero. Automatic frame padding does not affect the colour scale. A constant
+#'   attribute with a zero-width colour range uses a middle palette colour.
 #' @param palette Opaque R colours. For continuous colouring, supply at least
 #'   two colours ordered from low to high (default: Viridis). For categorical
 #'   colouring, the default is a qualitative palette. An unnamed palette
@@ -62,9 +71,11 @@
 #'   Defaults to \code{FALSE}.
 #' @param side_color Single opaque R colour for the side walls when
 #'   \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.
-#' @param z_scale Positive vertical exaggeration factor for
-#'   \code{\link{plot_surface}} (default 1). Scales the displayed vertical
-#'   dimension and frame while keeping Z axis tick labels in true metres.
+#' @param z_scale Positive vertical exaggeration factor (default 1). Scales
+#'   the displayed vertical dimension of all layers and the frame while keeping
+#'   Z axis tick labels in true metres. Prefer setting \code{z_scale} in
+#'   \code{\link{plot_frame}()} or \code{\link{set_frame}()}; \code{z_scale}
+#'   in \code{surface_style()} is kept as a fallback for single-surface plots.
 #' @param x_breaks,y_breaks,z_breaks Numeric tick positions in metres. NULL uses
 #'   automatic breaks; use \code{numeric(0)} for no ticks. Breaks outside the
 #'   frame are omitted. Horizontal positions are distances within the frame.
@@ -96,8 +107,8 @@
 #'   For a constant height, the margin is 5\% of the enclosing square's
 #'   unpadded width (using at least 1 m as the reference width).
 #' @return A settings object for the corresponding argument to
-#'   \code{\link{plot_cloud}} or \code{\link{plot_surface}} (and
-#'   \code{\link{thin_cloud_view}} for \code{camera_view} and
+#'   \code{\link{lidRviz}}, \code{\link{plot_cloud}}, \code{\link{plot_surface}}
+#'   (and \code{\link{thin_cloud_view}} for \code{camera_view} and
 #'   \code{plot_frame}).
 #'
 #' @name plot_components
@@ -105,21 +116,29 @@ NULL
 
 #' @rdname plot_components
 #' @export
-point_style <- function(size_px = NULL, color_by = NULL, color_mode = NULL,
-                        color_range = NULL, palette = NULL, guide = NULL) {
+point_style <- function(size_px = NULL, color = NULL, color_by = NULL,
+                        color_mode = NULL, color_range = NULL, palette = NULL,
+                        alpha = NULL, guide = NULL) {
   check_cloud_component(guide, "color_guide", "guide")
-  cloud_component("point_style", point_px = size_px, color_by = color_by,
+  if (!is.null(color)) color <- check_constant_color(color)
+  check_color_conflicts(color, color_by, color_mode, color_range, palette, guide)
+  if (!is.null(alpha)) check_cloud_alpha(alpha)
+  cloud_component("point_style", point_px = size_px, color = color, color_by = color_by,
                   color_mode = color_mode, color_range = color_range, palette = palette,
-                  guide = guide)
+                  alpha = alpha, guide = guide)
 }
 
 #' @rdname plot_components
 #' @export
-surface_style <- function(color_by = NULL, color_mode = NULL, color_range = NULL,
-                          palette = NULL, guide = NULL, shading = NULL,
-                          light_azimuth = NULL, light_elevation = NULL,
-                          sides = NULL, side_color = NULL, z_scale = NULL) {
+surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
+                          color_range = NULL, palette = NULL, alpha = NULL,
+                          guide = NULL, shading = NULL, light_azimuth = NULL,
+                          light_elevation = NULL, sides = NULL,
+                          side_color = NULL, z_scale = NULL) {
   check_cloud_component(guide, "color_guide", "guide")
+  if (!is.null(color)) color <- check_constant_color(color)
+  check_color_conflicts(color, color_by, color_mode, color_range, palette, guide)
+  if (!is.null(alpha)) check_cloud_alpha(alpha)
   if (!is.null(shading)) {
     shading <- match.arg(shading, c("hillshade", "combined", "edl", "rayshader", "none"))
   }
@@ -133,11 +152,11 @@ surface_style <- function(color_by = NULL, color_mode = NULL, color_range = NULL
     if (length(side_color) != 1L) stop("`side_color` must be a single colour.", call. = FALSE)
   }
   if (!is.null(z_scale)) check_cloud_number(z_scale, "z_scale", .Machine$double.eps, Inf)
-  cloud_component("surface_style", color_by = color_by, color_mode = color_mode,
-                  color_range = color_range, palette = palette, guide = guide,
-                  shading = shading, light_azimuth = light_azimuth,
-                  light_elevation = light_elevation, sides = sides,
-                  side_color = side_color, z_scale = z_scale)
+  cloud_component("surface_style", color = color, color_by = color_by,
+                  color_mode = color_mode, color_range = color_range, palette = palette,
+                  alpha = alpha, guide = guide, shading = shading,
+                  light_azimuth = light_azimuth, light_elevation = light_elevation,
+                  sides = sides, side_color = side_color, z_scale = z_scale)
 }
 
 #' @rdname plot_components
@@ -169,7 +188,7 @@ render_options <- function(panel_px = 900L, view_thinning = "auto", edl_strength
 
 #' @rdname plot_components
 #' @export
-plot_frame <- function(center = NULL, plot_width = NULL, zlim = NULL) {
+plot_frame <- function(center = NULL, plot_width = NULL, zlim = NULL, z_scale = NULL) {
   if (!is.null(center) && !finite_cloud_vector(center, 2L)) {
     stop("`center` must be a finite numeric pair (X, Y).", call. = FALSE)
   }
@@ -177,7 +196,9 @@ plot_frame <- function(center = NULL, plot_width = NULL, zlim = NULL) {
     stop("`plot_width` must be a positive finite width in metres.", call. = FALSE)
   }
   if (!is.null(zlim)) check_cloud_limits(zlim, "zlim")
-  cloud_component("plot_frame", center = center, plot_width = plot_width, zlim = zlim)
+  if (!is.null(z_scale)) check_cloud_number(z_scale, "z_scale", .Machine$double.eps, Inf)
+  cloud_component("plot_frame", center = center, plot_width = plot_width,
+                  zlim = zlim, z_scale = z_scale)
 }
 
 #' @rdname plot_components
@@ -239,4 +260,30 @@ check_cloud_label <- function(x, name) {
   if (!is.null(x) && (!is.character(x) || length(x) != 1L || is.na(x))) {
     stop(sprintf("`%s` must be a single string or NULL.", name), call. = FALSE)
   }
+}
+
+check_cloud_alpha <- function(alpha) {
+  if (!finite_cloud_vector(alpha, 1L) || alpha <= 0 || alpha > 1) {
+    stop("`alpha` must be a finite number in (0, 1].", call. = FALSE)
+  }
+}
+
+check_constant_color <- function(color) {
+  color <- opaque_point_palette(color)
+  if (length(color) != 1L) {
+    stop("`color` must be a single opaque R colour.", call. = FALSE)
+  }
+  unname(color)
+}
+
+check_color_conflicts <- function(color, color_by, color_mode, color_range, palette, guide) {
+  if (is.null(color)) return(invisible(NULL))
+  if (!is.null(guide)) {
+    stop("`guide` cannot be used with constant `color`.", call. = FALSE)
+  }
+  if (!is.null(color_by) || !is.null(color_mode) || !is.null(color_range) || !is.null(palette)) {
+    stop("Supply either constant `color` or attribute colouring (`color_by`/`palette`), not both.",
+         call. = FALSE)
+  }
+  invisible(NULL)
 }

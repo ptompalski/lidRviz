@@ -237,6 +237,25 @@ plot_surface(
 )
 ```
 
+## Combining point clouds and surfaces
+
+Use the pipeable `lidRviz()` scene builder to combine multiple point
+clouds and surfaces in a single 3D figure with true depth occlusion and
+optional surface transparency (`alpha`). Shared settings are configured
+with `set_camera()`, `set_axes()`, `set_frame()`, `set_render()`, and
+`set_facets()`.
+
+``` r
+lidRviz() |>
+  add_cloud(pointcloud, size_px = 4, guide = color_guide(title = "Height (m)")) |>
+  add_surface(chm, color = "#6BAED6", alpha = 0.45) |>
+  set_camera(azimuth = 140, elevation = 35) |>
+  set_axes(z_label = "Height (m)")
+```
+
+`plot_cloud()` and `plot_surface()` remain single-layer shortcuts and
+can also be piped into `add_surface()` or `add_cloud()`.
+
 ## View thinning for faster plotting
 
 Point clouds, especially dense or large datasets, can be slow to plot.

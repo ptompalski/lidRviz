@@ -89,3 +89,18 @@ cloud_colorbar_grob <- function(scale, breaks) {
   grid::packGrob(grid::frameGrob(), bar, side = "bottom",
                  border = grid::unit(c(8, 0, 8, 0), "points"))
 }
+
+stack_guide_grobs <- function(guides) {
+  guides <- Filter(Negate(is.null), guides)
+  if (!length(guides)) return(NULL)
+  if (length(guides) == 1L) return(guides[[1L]])
+  stacked <- grid::frameGrob(name = "cloud-color-guides")
+  for (i in seq_along(guides)) {
+    top_gap <- if (i == 1L) 0 else 10
+    stacked <- grid::packGrob(
+      stacked, guides[[i]], side = "bottom",
+      border = grid::unit(c(top_gap, 0, 0, 0), "points")
+    )
+  }
+  stacked
+}

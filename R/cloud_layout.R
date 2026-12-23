@@ -178,14 +178,14 @@ cloud_facet_grob <- function(panels, layout) {
 
 #' Save a rendered LiDAR plot to a file
 #'
-#' Export a \code{\link{plot_cloud}()} or \code{\link{plot_surface}()} figure
-#' to PNG, JPEG, TIFF, PDF, or SVG.
+#' Export a \code{\link{lidRviz}()}, \code{\link{plot_cloud}()}, or
+#' \code{\link{plot_surface}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
 #' With no explicit dimensions or \code{dpi}, raster files are written at their
 #' exact 1:1 native pixel size and vector files use the matching auto-fitted
 #' physical size in inches.
 #'
-#' @param plot A plot object returned by \code{\link{plot_cloud}()} or
-#'   \code{\link{plot_surface}()}.
+#' @param plot A scene or plot object returned by \code{\link{lidRviz}()},
+#'   \code{\link{plot_cloud}()}, or \code{\link{plot_surface}()}.
 #' @param file Output path in an existing directory. The format is inferred
 #'   from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
 #'   \code{.tif}, \code{.tiff}, \code{.pdf}, or \code{.svg}). An existing file
@@ -233,9 +233,10 @@ cloud_facet_grob <- function(panels, layout) {
 save_plot <- function(plot, file, width = NULL, height = NULL,
                       units = c("in", "cm", "mm", "px"), dpi = NULL,
                       bg = "white", ...) {
+  if (inherits(plot, "lidRviz_scene")) plot <- render_scene(plot)
   export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
   if (is.null(export)) {
-    stop("`plot` must be a plot object returned by `plot_cloud()` or `plot_surface()`.",
+    stop("`plot` must be a plot object returned by `plot_cloud()`, `plot_surface()`, or `lidRviz()`.",
          call. = FALSE)
   }
   target <- cloud_export_path(file)

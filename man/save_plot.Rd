@@ -16,8 +16,8 @@ save_plot(
 )
 }
 \arguments{
-\item{plot}{A plot object returned by \code{\link{plot_cloud}()} or
-\code{\link{plot_surface}()}.}
+\item{plot}{A scene or plot object returned by \code{\link{lidRviz}()},
+\code{\link{plot_cloud}()}, or \code{\link{plot_surface}()}.}
 
 \item{file}{Output path in an existing directory. The format is inferred
 from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
@@ -48,8 +48,8 @@ alpha (PNG, TIFF, PDF, SVG).}
 The expanded output file path, invisibly.
 }
 \description{
-Export a \code{\link{plot_cloud}()} or \code{\link{plot_surface}()} figure
-to PNG, JPEG, TIFF, PDF, or SVG.
+Export a \code{\link{lidRviz}()}, \code{\link{plot_cloud}()}, or
+\code{\link{plot_surface}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
 With no explicit dimensions or \code{dpi}, raster files are written at their
 exact 1:1 native pixel size and vector files use the matching auto-fitted
 physical size in inches.
