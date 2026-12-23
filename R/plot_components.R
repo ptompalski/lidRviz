@@ -15,7 +15,7 @@
 #' @param alpha Layer opacity in \code{(0, 1]} (default 1, fully opaque). Use
 #'   values below 1 for translucent overlays such as a canopy height model
 #'   draped over a point cloud.
-#' @param azimuth Camera azimuth in degrees clockwise from north (92 to 178).
+#' @param azimuth Camera azimuth in degrees clockwise from north (0 to 360).
 #'   Defaults to 151.
 #' @param elevation Camera elevation in degrees above horizontal (5 to 80).
 #'   Defaults to 31.
@@ -162,6 +162,8 @@ surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
 #' @rdname plot_components
 #' @export
 camera_view <- function(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL) {
+  if (!is.null(azimuth)) check_cloud_number(azimuth, "azimuth", 0, 360)
+  if (!is.null(elevation)) check_cloud_number(elevation, "elevation", 5, 80)
   if (!is.null(projection)) projection <- match.arg(projection, c("perspective", "orthographic"))
   if (!is.null(fov)) {
     if (identical(projection, "orthographic")) {
@@ -251,7 +253,7 @@ cloud_camera_options <- function(camera) {
   options <- merge_cloud_component(
     list(azimuth = 151, elevation = 31, projection = "perspective"), camera
   )
-  check_cloud_number(options$azimuth, "azimuth", 92, 178)
+  check_cloud_number(options$azimuth, "azimuth", 0, 360)
   check_cloud_number(options$elevation, "elevation", 5, 80)
   options
 }

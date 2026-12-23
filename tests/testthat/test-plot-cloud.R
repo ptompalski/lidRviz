@@ -346,6 +346,55 @@ test_that("camera projection and field of view change how vertical frame edges c
   expect_error(camera_view(projection = "orthographic", fov = 55), "only used for perspective")
 })
 
+test_that("camera azimuth supports full 360 degrees across quadrants and cardinal views", {
+  expect_error(camera_view(azimuth = -1), "from 0 to 360")
+  expect_error(camera_view(azimuth = 361), "from 0 to 360")
+
+  cloud <- data.frame(X = c(-4, 4, 0), Y = c(-4, 4, 0), Z = c(0, 2, 6))
+  frame <- plot_frame(center = c(0, 0), plot_width = 10, zlim = c(0, 8))
+  axes <- axis_style(x_label = "X (m)", y_label = "Y (m)", z_label = "Z (m)", show_grid = FALSE)
+  render <- render_options(panel_px = 128, edl_strength = 0)
+
+  p0 <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                   camera = camera_view(azimuth = 0))
+  p360 <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                     camera = camera_view(azimuth = 360))
+  expect_identical(cloud_raster(p0), cloud_raster(p360))
+  expect_identical(grid::getGrob(p0, "plot-axes")$children[[1]]$children[[1]]$x,
+                   grid::getGrob(p360, "plot-axes")$children[[1]]$children[[1]]$x)
+
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  for (proj in c("perspective", "orthographic")) {
+    for (az in c(0, 45, 90, 151, 180, 225, 270, 315)) {
+      p <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                      camera = camera_view(azimuth = az, projection = proj))
+      panes <- grid::getGrob(p, "plot-panes")$children
+      expect_length(panes, if (az %% 90 == 0) 2L else 3L)
+      z_line <- grid::getGrob(p, "plot-axes")$children[[3]]$children[[1]]
+      expect_true(all(as.numeric(z_line$x) > 0.5))
+      expect_true(any(cloud_raster(p) != "#00000000"))
+      if (proj == "perspective" && az %in% c(0, 90, 180, 225, 270, 315)) {
+        save_plot(p, file)
+        img <- png::readPNG(file)
+        ink <- which(img[, , 1] < 0.99, arr.ind = TRUE)
+        expect_true(all(ink[, 1] > 1 & ink[, 1] < nrow(img)))
+        expect_true(all(ink[, 2] > 1 & ink[, 2] < ncol(img)))
+      }
+    }
+  }
+
+  # East-side point shifts from right half (az = 180, looking north) to left half (az = 0, looking south)
+  east_pt <- data.frame(X = 4, Y = 0, Z = 4)
+  mean_col <- function(az) {
+    r <- cloud_raster(plot_cloud(east_pt, frame = frame, render = render,
+                                 camera = camera_view(azimuth = az, projection = "orthographic")))
+    mean(which(r != "#00000000", arr.ind = TRUE)[, 2])
+  }
+  expect_gt(mean_col(180), 64)
+  expect_lt(mean_col(0), 64)
+})
+
 test_that("a steep orthographic camera keeps the ends of a tall cloud visible", {
   cloud <- data.frame(X = 0, Y = 0, Z = c(0, 100))
   plot <- plot_cloud(cloud, render = render_options(panel_px = 128, edl_strength = 0),

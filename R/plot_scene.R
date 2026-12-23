@@ -330,8 +330,8 @@ render_scene <- function(scene) {
 
   geometry <- cloud_camera_frame(settings, camera_options)
   frame_geom <- geometry$frame
-  panes <- plot_panes_grob(settings, frame_geom$project)
-  axes_grob <- plot_axes_grob(settings, frame_geom$project)
+  panes <- plot_panes_grob(settings, frame_geom$project, azimuth = camera_options$azimuth)
+  axes_grob <- plot_axes_grob(settings, frame_geom$project, azimuth = camera_options$azimuth)
   dpi <- 120 * panel_px / 900
   fit <- cloud_panel_fit(frame_geom$project(plot_box_corners(settings)), axes_grob, panel_px, dpi)
 

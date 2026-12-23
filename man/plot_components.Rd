@@ -132,7 +132,7 @@ Z axis tick labels in true metres. Prefer setting \code{z_scale} in
 \code{\link{plot_frame}()} or \code{\link{set_frame}()}; \code{z_scale}
 in \code{surface_style()} is kept as a fallback for single-surface plots.}
 
-\item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
+\item{azimuth}{Camera azimuth in degrees clockwise from north (0 to 360).
 Defaults to 151.}
 
 \item{elevation}{Camera elevation in degrees above horizontal (5 to 80).

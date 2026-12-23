@@ -179,7 +179,7 @@ Defaults to \code{FALSE}.}
 \item{side_color}{Single opaque R colour for the side walls when
 \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.}
 
-\item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
+\item{azimuth}{Camera azimuth in degrees clockwise from north (0 to 360).
 Defaults to 151.}
 
 \item{elevation}{Camera elevation in degrees above horizontal (5 to 80).
