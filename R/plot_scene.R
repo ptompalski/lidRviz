@@ -151,7 +151,7 @@ add_surface <- function(scene, data, style = NULL, color = NULL,
   options <- merge_layer_style(defaults, style, inline)
   if (identical(options$shading, "rayshader")) {
     if (inherits(data, "lidRviz_tin")) {
-      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "clay", "combined", or "hillshade" for TIN surfaces.',
+      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "matte", "combined", or "hillshade" for TIN surfaces.',
            call. = FALSE)
     }
     if (!requireNamespace("rayshader", quietly = TRUE)) {

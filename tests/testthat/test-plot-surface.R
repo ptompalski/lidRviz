@@ -319,19 +319,19 @@ test_that("surface_tin builds valid TINs with decimation, filtering, and custom 
                "vertex indices outside")
 })
 
-test_that("flat shading, clay shading, and shadowed base_plane work on grids and TINs", {
+test_that("flat shading, matte shading, and shadowed base_plane work on grids and TINs", {
   render <- render_options(panel_px = 128, edl_strength = 6)
   df <- small_dem_df(offset = 10)
   frame <- plot_frame(zlim = c(0, 18))
 
-  # Regular grid: flat vs smooth, clay shading, base_plane with and without shadow
+  # Regular grid: flat vs smooth, matte shading, base_plane with and without shadow
   p_smooth <- plot_surface(
     df, frame = frame, render = render,
-    surface = surface_style(color = "#F4F5F7", flat = FALSE, shading = "clay")
+    surface = surface_style(color = "#F4F5F7", flat = FALSE, shading = "matte")
   )
   p_flat <- plot_surface(
     df, frame = frame, render = render,
-    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay")
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "matte")
   )
   expect_false(identical(
     as.vector(surface_raster_layer(p_smooth)),
@@ -340,12 +340,12 @@ test_that("flat shading, clay shading, and shadowed base_plane work on grids and
 
   p_base_plain <- plot_surface(
     df, frame = frame, render = render,
-    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "matte",
                             base_plane = TRUE, base_shadow = FALSE)
   )
   p_base_shadow <- plot_surface(
     df, frame = frame, render = render,
-    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "matte",
                             base_plane = TRUE, base_shadow = TRUE)
   )
   r_no_base <- grDevices::col2rgb(as.vector(surface_raster_layer(p_flat)), alpha = TRUE)
@@ -357,11 +357,11 @@ test_that("flat shading, clay shading, and shadowed base_plane work on grids and
   expect_true(any(base_only))
   expect_lt(mean(r_shadow[1L, base_only]), mean(r_plain[1L, base_only]))
 
-  # TIN: clay constant colour, flat/smooth continuous Z, categorical column, and sides
+  # TIN: matte constant colour, flat/smooth continuous Z, categorical column, and sides
   tin <- surface_tin(df)
-  p_tin_clay <- plot_surface(
+  p_tin_matte <- plot_surface(
     tin, frame = frame, render = render,
-    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "matte",
                             base_plane = TRUE)
   )
   p_tin_smooth <- plot_surface(
@@ -370,13 +370,13 @@ test_that("flat shading, clay shading, and shadowed base_plane work on grids and
   )
   p_tin_flat_z <- plot_surface(
     tin, frame = frame, render = render,
-    surface = surface_style(color_by = "Z", flat = TRUE, shading = "clay", sides = TRUE)
+    surface = surface_style(color_by = "Z", flat = TRUE, shading = "matte", sides = TRUE)
   )
   p_tin_cat <- plot_surface(
     tin, frame = frame, render = render,
     surface = surface_style(color_by = "zone", color_mode = "categorical", flat = TRUE)
   )
-  expect_s3_class(p_tin_clay, "lidRviz_plot")
+  expect_s3_class(p_tin_matte, "lidRviz_plot")
   expect_s3_class(p_tin_smooth, "lidRviz_plot")
   expect_s3_class(p_tin_flat_z, "lidRviz_plot")
   expect_s3_class(p_tin_cat, "lidRviz_plot")

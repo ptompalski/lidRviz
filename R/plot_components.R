@@ -57,7 +57,7 @@
 #' @param shading Surface shading mode for \code{surface_style()}:
 #'   \code{"hillshade"} (default, directional diffuse lighting from surface
 #'   normals), \code{"combined"} (directional hillshade plus Eye-Dome
-#'   Lighting), \code{"clay"} (matte studio lighting with bright highlights,
+#'   Lighting), \code{"matte"} (soft studio lighting with bright highlights,
 #'   shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
 #'   solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
 #'   only), \code{"rayshader"} (directional hillshade plus ray-traced cast
@@ -154,7 +154,7 @@ surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
   check_color_conflicts(color, color_by, color_mode, color_range, palette, guide)
   if (!is.null(alpha)) check_cloud_alpha(alpha)
   if (!is.null(shading)) {
-    shading <- match.arg(shading, c("hillshade", "combined", "clay", "edl", "rayshader", "none"))
+    shading <- match.arg(shading, c("hillshade", "combined", "matte", "edl", "rayshader", "none"))
   }
   if (!is.null(flat) && !identical(flat, TRUE) && !identical(flat, FALSE)) {
     stop("`flat` must be TRUE or FALSE.", call. = FALSE)

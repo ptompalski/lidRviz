@@ -1100,7 +1100,7 @@ surface_hillshade <- function(buffers, camera, light_azimuth, light_elevation,
   out
 }
 
-surface_clay_shade <- function(buffers, camera, light_azimuth, light_elevation) {
+surface_matte_shade <- function(buffers, camera, light_azimuth, light_elevation) {
   occupied <- buffers$a > 0
   out <- matrix(1, nrow = nrow(occupied), ncol = ncol(occupied))
   pixels <- which(occupied)
@@ -1164,7 +1164,7 @@ render_surface_buffers <- function(panel, colors, settings, camera, frame, resol
   is_tin <- identical(panel$type, "tin")
   if (is_tin) {
     if (identical(shading, "rayshader")) {
-      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "clay", "combined", or "hillshade" for TIN surfaces.',
+      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "matte", "combined", or "hillshade" for TIN surfaces.',
            call. = FALSE)
     }
     buffers <- rasterize_tin_mesh(
@@ -1187,8 +1187,8 @@ render_surface_buffers <- function(panel, colors, settings, camera, frame, resol
   }
 
   shade <- 1
-  if (identical(shading, "clay")) {
-    shade <- surface_clay_shade(
+  if (identical(shading, "matte")) {
+    shade <- surface_matte_shade(
       buffers, camera, surface_options$light_azimuth, surface_options$light_elevation
     )
     if (edl_strength > 0) {

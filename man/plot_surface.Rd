@@ -45,7 +45,7 @@ numeric matrix, a regular-grid data frame with \code{X}, \code{Y}, and
 \code{Z} columns, or a triangulated irregular network created with
 \code{\link{surface_tin}()}. By default, surfaces are shaded with
 directional hillshading from smooth surface normals; use
-\code{surface_style(flat = TRUE, shading = "clay", base_plane = TRUE)} for a
+\code{surface_style(flat = TRUE, shading = "matte", base_plane = TRUE)} for a
 crisp faceted matte surface floating above a softly shadowed base plane.
 }
 \details{

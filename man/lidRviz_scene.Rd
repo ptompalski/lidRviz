@@ -165,7 +165,7 @@ surface colours. NULL omits the guide.}
 \item{shading}{Surface shading mode for \code{surface_style()}:
 \code{"hillshade"} (default, directional diffuse lighting from surface
 normals), \code{"combined"} (directional hillshade plus Eye-Dome
-Lighting), \code{"clay"} (matte studio lighting with bright highlights,
+Lighting), \code{"matte"} (soft studio lighting with bright highlights,
 shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
 solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
 only), \code{"rayshader"} (directional hillshade plus ray-traced cast

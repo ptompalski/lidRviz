@@ -276,12 +276,12 @@ test_that("TIN surfaces and shadowed base planes compose with point clouds in sc
 
   p_no_base <- lidRviz(frame = frame, render = render_options(panel_px = 128, edl_strength = 6)) |>
     add_cloud(cloud, size_px = 5) |>
-    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "clay", alpha = 0.7) |>
+    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "matte", alpha = 0.7) |>
     render_scene()
 
   p_with_base <- lidRviz(frame = frame, render = render_options(panel_px = 128, edl_strength = 6)) |>
     add_cloud(cloud, size_px = 5) |>
-    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "clay",
+    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "matte",
                 alpha = 0.7, base_plane = TRUE) |>
     render_scene()
 

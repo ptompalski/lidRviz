@@ -42,7 +42,7 @@
 #' plot_surface(
 #'   tin,
 #'   surface = surface_style(
-#'     color = "#F4F5F7", flat = TRUE, shading = "clay", base_plane = TRUE
+#'     color = "#F4F5F7", flat = TRUE, shading = "matte", base_plane = TRUE
 #'   ),
 #'   render = render_options(panel_px = 200)
 #' )
