@@ -346,6 +346,55 @@ test_that("camera projection and field of view change how vertical frame edges c
   expect_error(camera_view(projection = "orthographic", fov = 55), "only used for perspective")
 })
 
+test_that("camera azimuth supports full 360 degrees across quadrants and cardinal views", {
+  expect_error(camera_view(azimuth = -1), "from 0 to 360")
+  expect_error(camera_view(azimuth = 361), "from 0 to 360")
+
+  cloud <- data.frame(X = c(-4, 4, 0), Y = c(-4, 4, 0), Z = c(0, 2, 6))
+  frame <- plot_frame(center = c(0, 0), plot_width = 10, zlim = c(0, 8))
+  axes <- axis_style(x_label = "X (m)", y_label = "Y (m)", z_label = "Z (m)", show_grid = FALSE)
+  render <- render_options(panel_px = 128, edl_strength = 0)
+
+  p0 <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                   camera = camera_view(azimuth = 0))
+  p360 <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                     camera = camera_view(azimuth = 360))
+  expect_identical(cloud_raster(p0), cloud_raster(p360))
+  expect_identical(grid::getGrob(p0, "plot-axes")$children[[1]]$children[[1]]$x,
+                   grid::getGrob(p360, "plot-axes")$children[[1]]$children[[1]]$x)
+
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  for (proj in c("perspective", "orthographic")) {
+    for (az in c(0, 45, 90, 151, 180, 225, 270, 315)) {
+      p <- plot_cloud(cloud, frame = frame, axes = axes, render = render,
+                      camera = camera_view(azimuth = az, projection = proj))
+      panes <- grid::getGrob(p, "plot-panes")$children
+      expect_length(panes, if (az %% 90 == 0) 2L else 3L)
+      z_line <- grid::getGrob(p, "plot-axes")$children[[3]]$children[[1]]
+      expect_true(all(as.numeric(z_line$x) > 0.5))
+      expect_true(any(cloud_raster(p) != "#00000000"))
+      if (proj == "perspective" && az %in% c(0, 90, 180, 225, 270, 315)) {
+        save_plot(p, file)
+        img <- png::readPNG(file)
+        ink <- which(img[, , 1] < 0.99, arr.ind = TRUE)
+        expect_true(all(ink[, 1] > 1 & ink[, 1] < nrow(img)))
+        expect_true(all(ink[, 2] > 1 & ink[, 2] < ncol(img)))
+      }
+    }
+  }
+
+  # East-side point shifts from right half (az = 180, looking north) to left half (az = 0, looking south)
+  east_pt <- data.frame(X = 4, Y = 0, Z = 4)
+  mean_col <- function(az) {
+    r <- cloud_raster(plot_cloud(east_pt, frame = frame, render = render,
+                                 camera = camera_view(azimuth = az, projection = "orthographic")))
+    mean(which(r != "#00000000", arr.ind = TRUE)[, 2])
+  }
+  expect_gt(mean_col(180), 64)
+  expect_lt(mean_col(0), 64)
+})
+
 test_that("a steep orthographic camera keeps the ends of a tall cloud visible", {
   cloud <- data.frame(X = 0, Y = 0, Z = c(0, 100))
   plot <- plot_cloud(cloud, render = render_options(panel_px = 128, edl_strength = 0),
@@ -520,4 +569,142 @@ test_that("view thinning is independent per facet and keeps the full palette map
 
   expect_setequal(raster_colors(cloud_raster(first)), c("#000000", "#00FF00"))
   expect_setequal(raster_colors(cloud_raster(second)), c("#000000", "#0000FF"))
+})
+
+test_that("color_guide separates break labels from ticks and supports custom styling and labels", {
+  cloud <- transform(small_cloud(), value = c(0, 10, 20), tree = c("pine", "oak", "pine"))
+  colors <- c("#FF0000", "#00FF00", "#0000FF")
+  render <- render_options(panel_px = 128, edl_strength = 0)
+
+  # Default vertical colorbar places tick_length + label_gap on the LEFT border (index 2), not right (index 4)
+  p_def <- plot_cloud(
+    cloud, render = render,
+    points = point_style(color_by = "value", palette = colors,
+                         guide = color_guide(title = "Value", breaks = c(0, 10, 20)))
+  )
+  guide_def <- grid::getGrob(force_cloud_grob(p_def), "cloud-color-guide")
+  # Title cell has bottom padding (border[1]) and 0 top padding (border[3])
+  title_cell <- guide_def$children[[1L]]
+  expect_equal(as.numeric(title_cell$border), c(4, 0, 0, 0))
+
+  # Inner bar frame's second child is the break-labels cell with left border = tick_length + label_gap = 7 pt
+  bar_wrapper <- guide_def$children[[2L]]$children[[1L]]
+  inner_bar <- bar_wrapper$children[[1L]]$children[[1L]]
+  labels_cell <- inner_bar$children[[2L]]
+  expect_equal(as.numeric(labels_cell$border), c(0, 7, 0, 0))
+
+  # Custom bar dimensions, typography, tick_length = 0, label_gap, and paired character labels (filtered to limits)
+  p_custom <- plot_cloud(
+    cloud, render = render,
+    points = point_style(
+      color_by = "value", palette = colors,
+      guide = color_guide(
+        title = "Custom", breaks = c(-5, 0, 20, 30),
+        labels = c("below", "Low", "High", "above"),
+        bar_width = 18, bar_height = 140,
+        text_size = 14, title_size = 16, text_color = "#123456",
+        tick_length = 0, label_gap = 6
+      )
+    )
+  )
+  g_custom <- grid::getGrob(force_cloud_grob(p_custom), "cloud-color-guide")
+  breaks_grob <- grid::getGrob(g_custom, "color-breaks")
+  expect_identical(breaks_grob$label, c("Low", "High"))
+  expect_identical(breaks_grob$gp$fontsize, 14)
+  expect_identical(breaks_grob$gp$col, "#123456")
+  expect_identical(g_custom$children[[1L]]$children[[1L]]$gp$fontsize, 16)
+  expect_identical(g_custom$children[[1L]]$children[[1L]]$gp$col, "#123456")
+  custom_bar <- g_custom$children[[2L]]$children[[1L]]$children[[1L]]$children[[1L]]
+  expect_equal(as.numeric(custom_bar$children[[2L]]$border), c(0, 6, 0, 0))
+  # tick_length = 0 leaves only raster + upper endpoint segment (2 children in bar gTree)
+  expect_length(custom_bar$children[[1L]]$children[[1L]]$children, 2L)
+
+  # Function formatter for continuous labels
+  p_fn <- plot_cloud(
+    cloud, render = render,
+    points = point_style(
+      color_by = "value", palette = colors,
+      guide = color_guide(breaks = c(0, 20), labels = function(x) paste0(x, " m"))
+    )
+  )
+  expect_identical(grid::getGrob(force_cloud_grob(p_fn), "color-breaks")$label, c("0 m", "20 m"))
+
+  # Categorical named labels and custom text_color on key text
+  p_cat <- plot_cloud(
+    cloud, render = render,
+    points = point_style(
+      color_by = "tree", palette = c("#C80019", "#003DD0"),
+      guide = color_guide(title = "Tree", labels = c(pine = "Pine"), text_color = "#224466")
+    )
+  )
+  g_cat <- grid::getGrob(force_cloud_grob(p_cat), "cloud-color-guide")
+  collect_texts <- function(g) {
+    if (inherits(g, "text")) return(list(g))
+    unlist(lapply(g$children, collect_texts), recursive = FALSE)
+  }
+  cat_texts <- collect_texts(g_cat)
+  expect_true(all(c("Tree", "oak", "Pine") %in% vapply(cat_texts, `[[`, "", "label")))
+  expect_true(all(vapply(cat_texts, function(t) identical(t$gp$col, "#224466"), logical(1))))
+
+  # Validation checks
+  expect_error(color_guide(position = "center"), "should be one of")
+  expect_error(color_guide(direction = "diagonal"), "should be one of")
+  expect_error(color_guide(breaks = c(0, 10), labels = "only one"), "same length")
+  expect_error(color_guide(labels = 123), "character vector, a function, or NULL")
+  expect_error(color_guide(tick_length = -1), "tick_length")
+  expect_error(color_guide(label_gap = -1), "label_gap")
+  expect_error(
+    plot_cloud(cloud, render = render,
+               points = point_style(color_by = "value", guide = color_guide(labels = c("a", "b")))),
+    "require explicit `breaks`"
+  )
+})
+
+test_that("color_guide position and direction lay out and export cleanly on all four sides", {
+  cloud <- transform(small_cloud(), value = c(0, 10, 20))
+  colors <- c("#FF0000", "#00FF00", "#0000FF")
+  render <- render_options(panel_px = 128, edl_strength = 0)
+  files <- tempfile(c("plain-", "left-", "bottom-", "top-"), fileext = ".png")
+  on.exit(unlink(files))
+
+  plain <- plot_cloud(cloud, render = render, points = point_style(color_by = "value", palette = colors))
+  save_plot(plain, files[1])
+  img_plain <- png::readPNG(files[1])
+
+  make_pos <- function(pos, file, direction = "auto") {
+    p <- plot_cloud(
+      cloud, render = render,
+      points = point_style(
+        color_by = "value", palette = colors,
+        guide = color_guide(title = "Val", breaks = c(0, 10, 20),
+                            position = pos, direction = direction)
+      )
+    )
+    save_plot(p, file)
+    list(plot = p, img = png::readPNG(file))
+  }
+
+  left <- make_pos("left", files[2])
+  bottom <- make_pos("bottom", files[3])
+  top <- make_pos("top", files[4])
+
+  # Left increases width; bottom and top increase height
+  expect_gt(ncol(left$img), ncol(img_plain))
+  expect_gt(nrow(bottom$img), nrow(img_plain))
+  expect_gt(nrow(top$img), nrow(img_plain))
+
+  # Direction auto: vertical for left (ncol == 1), horizontal for bottom/top (nrow == 1)
+  bar_dim <- function(p) dim(grid::getGrob(force_cloud_grob(p), "color-bar")$raster)
+  expect_equal(bar_dim(left$plot)[2L], 1L)
+  expect_equal(bar_dim(bottom$plot)[1L], 1L)
+  expect_equal(bar_dim(top$plot)[1L], 1L)
+
+  # Green middle of the colour bar appears in the expected margin region
+  has_green <- function(slice) any(slice[, , 2] > 0.9 & slice[, , 1] < 0.1 & slice[, , 3] < 0.1)
+  left_margin <- ncol(left$img) - ncol(img_plain)
+  bottom_margin <- nrow(bottom$img) - nrow(img_plain)
+  top_margin <- nrow(top$img) - nrow(img_plain)
+  expect_true(has_green(left$img[, seq_len(left_margin), 1:3]))
+  expect_true(has_green(bottom$img[(nrow(img_plain) + 1L):nrow(bottom$img), , 1:3]))
+  expect_true(has_green(top$img[seq_len(top_margin), , 1:3]))
 })

@@ -1,17 +1,20 @@
-#' Facet a point cloud into comparable panels
+#' Facet a point cloud or surface into comparable panels
 #'
-#' Each observed value of an attribute gets a panel. Frame bounds and colour
-#' scales are determined from the full cloud before splitting, so the panels
-#' share one spatial scale, camera, and colour mapping. If requested, one
-#' colour guide describes all panels.
+#' Each observed value of an attribute (or each layer of a multi-layer
+#' \code{SpatRaster}) gets a panel. Frame bounds and colour scales are
+#' determined from the full input before splitting, so the panels share one
+#' spatial scale, camera, and colour mapping. If requested, one colour guide
+#' describes all panels.
 #'
-#' @param by Name of a numeric, character, factor, or logical column. Values
-#'   must be finite and non-missing; character and factor labels cannot be
-#'   empty. Panels follow factor level order or sorted value order.
+#' @param by Name of a numeric, character, factor, or logical column, or
+#'   \code{"layer"} when faceting a multi-layer \pkg{terra} \code{SpatRaster}
+#'   with \code{\link{plot_surface}}. Values must be finite and non-missing;
+#'   character and factor labels cannot be empty. Panels follow factor level
+#'   order or sorted value order.
 #' @param ncol Maximum number of panels per row. NULL chooses a roughly
 #'   square arrangement.
 #' @return A settings object for the \code{facets} argument of
-#'   \code{\link{plot_cloud}}.
+#'   \code{\link{plot_cloud}} or \code{\link{plot_surface}}.
 #' @export
 facet_by <- function(by, ncol = NULL) {
   if (!is.character(by) || length(by) != 1L || is.na(by) || !nzchar(by)) {
@@ -117,15 +120,32 @@ makeContext.lidRviz_panel <- function(x) {
   x
 }
 
+normalize_legend_slots <- function(legend) {
+  if (is.null(legend)) return(NULL)
+  if (inherits(legend, "grob")) return(list(right = legend))
+  legend
+}
+
 cloud_figure_layout <- function(groups, facets, legend) {
   n <- length(groups)
   columns <- if (n == 0L) 1L else if (is.null(facets$ncol)) ceiling(sqrt(n)) else min(n, facets$ncol)
   rows <- max(1, ceiling(n / columns))
+  slots <- normalize_legend_slots(legend)
+  guide_sizes <- if (!is.null(slots)) {
+    lapply(names(slots), function(pos) {
+      g <- slots[[pos]]
+      pad <- if (pos %in% c("right", "left")) c(18, 12) else c(12, 14)
+      list(
+        width = grid::grobWidth(g) + grid::unit(pad[1L], "points"),
+        height = grid::grobHeight(g) + grid::unit(pad[2L], "points")
+      )
+    })
+  }
+  if (!is.null(guide_sizes)) names(guide_sizes) <- names(slots)
   list(
     columns = columns, rows = rows, labels = names(groups),
     strip_height = if (n > 0) grid::unit(24, "points") else grid::unit(0, "points"),
-    guide_width = if (!is.null(legend)) grid::grobWidth(legend) + grid::unit(18, "points"),
-    guide_height = if (!is.null(legend)) grid::grobHeight(legend) + grid::unit(12, "points")
+    guide_sizes = guide_sizes
   )
 }
 
@@ -137,18 +157,44 @@ cloud_figure_grob <- function(panels, layout, legend, bg = "white") {
   } else {
     grid::rectGrob(gp = grid::gpar(fill = bg, col = NA), name = "cloud-background")
   }
-  if (is.null(legend)) {
+  slots <- normalize_legend_slots(legend)
+  if (is.null(slots)) {
     return(grid::gTree(name = "lidRviz-cloud", children = grid::gList(background, panel)))
   }
-  in_column <- function(grob, column) {
-    grid::gTree(vp = grid::viewport(layout.pos.col = column), children = grid::gList(grob))
+  sizes <- layout$guide_sizes
+  has_left <- !is.null(slots$left)
+  has_right <- !is.null(slots$right)
+  has_top <- !is.null(slots$top)
+  has_bottom <- !is.null(slots$bottom)
+
+  widths <- grid::unit(1, "null")
+  if (has_left) widths <- grid::unit.c(sizes$left$width, widths)
+  if (has_right) widths <- grid::unit.c(widths, sizes$right$width)
+
+  heights <- grid::unit(1, "null")
+  if (has_top) heights <- grid::unit.c(sizes$top$height, heights)
+  if (has_bottom) heights <- grid::unit.c(heights, sizes$bottom$height)
+
+  panel_col <- if (has_left) 2L else 1L
+  panel_row <- if (has_top) 2L else 1L
+  in_cell <- function(grob, row, col) {
+    grid::gTree(
+      vp = grid::viewport(layout.pos.row = row, layout.pos.col = col),
+      children = grid::gList(grob)
+    )
+  }
+  children <- list(background, in_cell(panel, panel_row, panel_col))
+  for (pos in names(slots)) {
+    cell_row <- switch(pos, top = 1L, bottom = panel_row + 1L, panel_row)
+    cell_col <- switch(pos, left = 1L, right = panel_col + 1L, panel_col)
+    children[[length(children) + 1L]] <- in_cell(slots[[pos]], cell_row, cell_col)
   }
   grid::gTree(
     name = "lidRviz-cloud",
     vp = grid::viewport(layout = grid::grid.layout(
-      1L, 2L, widths = grid::unit.c(grid::unit(1, "null"), layout$guide_width)
+      length(heights), length(widths), widths = widths, heights = heights
     )),
-    children = grid::gList(background, in_column(panel, 1L), in_column(legend, 2L))
+    children = do.call(grid::gList, children)
   )
 }
 
@@ -175,12 +221,14 @@ cloud_facet_grob <- function(panels, layout) {
 
 #' Save a rendered LiDAR plot to a file
 #'
-#' Export a \code{\link{plot_cloud}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
+#' Export a \code{\link{lidRviz}()}, \code{\link{plot_cloud}()}, or
+#' \code{\link{plot_surface}()} figure to PNG, JPEG, TIFF, PDF, or SVG.
 #' With no explicit dimensions or \code{dpi}, raster files are written at their
 #' exact 1:1 native pixel size and vector files use the matching auto-fitted
 #' physical size in inches.
 #'
-#' @param plot A plot object returned by \code{\link{plot_cloud}()}.
+#' @param plot A scene or plot object returned by \code{\link{lidRviz}()},
+#'   \code{\link{plot_cloud}()}, or \code{\link{plot_surface}()}.
 #' @param file Output path in an existing directory. The format is inferred
 #'   from the file extension (\code{.png}, \code{.jpg}, \code{.jpeg},
 #'   \code{.tif}, \code{.tiff}, \code{.pdf}, or \code{.svg}). An existing file
@@ -228,9 +276,11 @@ cloud_facet_grob <- function(panels, layout) {
 save_plot <- function(plot, file, width = NULL, height = NULL,
                       units = c("in", "cm", "mm", "px"), dpi = NULL,
                       bg = "white", ...) {
+  if (inherits(plot, "lidRviz_scene")) plot <- render_scene(plot)
   export <- if (inherits(plot, "lidRviz_plot")) attr(plot, "lidRviz_export")
   if (is.null(export)) {
-    stop("`plot` must be a plot object returned by `plot_cloud()`.", call. = FALSE)
+    stop("`plot` must be a plot object returned by `plot_cloud()`, `plot_surface()`, or `lidRviz()`.",
+         call. = FALSE)
   }
   target <- cloud_export_path(file)
   units <- match.arg(units)
@@ -356,15 +406,18 @@ open_cloud_device <- function(format, file, size_px, size_in, dpi, bg, ...) {
 cloud_target_panel_px <- function(export, size_in, dpi) {
   layout <- export$layout
   avail_in <- size_in
-  if (!is.null(layout$labels) || !is.null(layout$guide_width)) {
+  sizes <- layout$guide_sizes
+  if (!is.null(layout$labels) || !is.null(sizes)) {
     ragg::agg_capture(width = 1, height = 1, res = dpi)
     on.exit(grDevices::dev.off())
-    if (!is.null(layout$guide_width)) {
-      guide_w <- grid::convertWidth(layout$guide_width, "inches", valueOnly = TRUE)
-      avail_in[1L] <- max(0, avail_in[1L] - guide_w)
-    }
+    to_in_w <- function(u) grid::convertWidth(u, "inches", valueOnly = TRUE)
+    to_in_h <- function(u) grid::convertHeight(u, "inches", valueOnly = TRUE)
+    if (!is.null(sizes$left)) avail_in[1L] <- max(0, avail_in[1L] - to_in_w(sizes$left$width))
+    if (!is.null(sizes$right)) avail_in[1L] <- max(0, avail_in[1L] - to_in_w(sizes$right$width))
+    if (!is.null(sizes$top)) avail_in[2L] <- max(0, avail_in[2L] - to_in_h(sizes$top$height))
+    if (!is.null(sizes$bottom)) avail_in[2L] <- max(0, avail_in[2L] - to_in_h(sizes$bottom$height))
     if (!is.null(layout$labels)) {
-      strip_h <- grid::convertHeight(layout$strip_height, "inches", valueOnly = TRUE)
+      strip_h <- to_in_h(layout$strip_height)
       avail_in[2L] <- max(0, avail_in[2L] - strip_h * layout$rows)
     }
   }
@@ -375,20 +428,32 @@ cloud_target_panel_px <- function(export, size_in, dpi) {
 
 cloud_png_size <- function(layout, panel_size, dpi) {
   size <- c(layout$columns, layout$rows) * panel_size
-  if (is.null(layout$labels) && is.null(layout$guide_width)) return(size)
+  sizes <- layout$guide_sizes
+  if (is.null(layout$labels) && is.null(sizes)) return(size)
   ragg::agg_capture(width = 1, height = 1, res = dpi)
   on.exit(grDevices::dev.off())
+  to_px_w <- function(u) ceiling(grid::convertWidth(u, "inches", valueOnly = TRUE) * dpi)
+  to_px_h <- function(u) ceiling(grid::convertHeight(u, "inches", valueOnly = TRUE) * dpi)
   strip <- grid::convertHeight(layout$strip_height, "inches", valueOnly = TRUE) * dpi
   if (!is.null(layout$labels)) {
     labels <- grid::textGrob(layout$labels, gp = grid::gpar(fontface = "bold"))
     label_width <- grid::grobWidth(labels) + grid::unit(12, "points")
-    label_px <- ceiling(grid::convertWidth(label_width, "inches", valueOnly = TRUE) * dpi)
+    label_px <- to_px_w(label_width)
     size[1L] <- max(panel_size[1L], label_px) * layout$columns
   }
-  size[2] <- size[2] + ceiling(strip * layout$rows)
-  if (!is.null(layout$guide_width)) {
-    size[1] <- size[1] + ceiling(grid::convertWidth(layout$guide_width, "inches", valueOnly = TRUE) * dpi)
-    size[2] <- max(size[2], ceiling(grid::convertHeight(layout$guide_height, "inches", valueOnly = TRUE) * dpi))
+  size[2L] <- size[2L] + ceiling(strip * layout$rows)
+  if (!is.null(sizes)) {
+    left_w <- if (!is.null(sizes$left)) to_px_w(sizes$left$width) else 0
+    right_w <- if (!is.null(sizes$right)) to_px_w(sizes$right$width) else 0
+    left_h <- if (!is.null(sizes$left)) to_px_h(sizes$left$height) else 0
+    right_h <- if (!is.null(sizes$right)) to_px_h(sizes$right$height) else 0
+    top_w <- if (!is.null(sizes$top)) to_px_w(sizes$top$width) else 0
+    bottom_w <- if (!is.null(sizes$bottom)) to_px_w(sizes$bottom$width) else 0
+    top_h <- if (!is.null(sizes$top)) to_px_h(sizes$top$height) else 0
+    bottom_h <- if (!is.null(sizes$bottom)) to_px_h(sizes$bottom$height) else 0
+
+    size[1L] <- left_w + max(size[1L], top_w, bottom_w) + right_w
+    size[2L] <- top_h + max(size[2L], left_h, right_h) + bottom_h
   }
   size
 }

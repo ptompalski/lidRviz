@@ -3,26 +3,50 @@
 \name{plot_components}
 \alias{plot_components}
 \alias{point_style}
+\alias{surface_style}
 \alias{camera_view}
 \alias{render_options}
 \alias{plot_frame}
 \alias{axis_style}
-\title{Reusable point, camera, axis, frame, and rendering settings}
+\title{Reusable point, surface, camera, axis, frame, and rendering settings}
 \usage{
 point_style(
   size_px = NULL,
+  color = NULL,
   color_by = NULL,
   color_mode = NULL,
   color_range = NULL,
   palette = NULL,
+  alpha = NULL,
   guide = NULL
+)
+
+surface_style(
+  color = NULL,
+  color_by = NULL,
+  color_mode = NULL,
+  color_range = NULL,
+  palette = NULL,
+  alpha = NULL,
+  guide = NULL,
+  shading = NULL,
+  shading_strength = NULL,
+  flat = NULL,
+  light_azimuth = NULL,
+  light_elevation = NULL,
+  sides = NULL,
+  side_color = NULL,
+  base_plane = NULL,
+  base_color = NULL,
+  base_shadow = NULL,
+  z_scale = NULL
 )
 
 camera_view(azimuth = NULL, elevation = NULL, projection = NULL, fov = NULL)
 
 render_options(panel_px = 900L, view_thinning = "auto", edl_strength = 18)
 
-plot_frame(center = NULL, plot_width = NULL, zlim = NULL)
+plot_frame(center = NULL, plot_width = NULL, zlim = NULL, z_scale = NULL)
 
 axis_style(
   x_breaks = NULL,
@@ -43,8 +67,17 @@ axis_style(
 \item{size_px}{Point diameter in pixels at native size, a whole number from
 1 to 8. Defaults to 5.}
 
-\item{color_by}{Name of the column used to colour points. Defaults to
-\code{"Z"} (height above ground).}
+\item{color}{Optional single opaque R colour for constant colouring of a
+point cloud or surface layer. Mutually exclusive with attribute colouring
+(\code{color_by}, \code{color_mode}, \code{color_range}, \code{palette},
+and \code{guide}).}
+
+\item{color_by}{For \code{point_style()}, name of the column used to colour
+points (default \code{"Z"}). For \code{surface_style()}, \code{"Z"} (the
+default) colours by surface elevation/height; otherwise supply a column
+name (for data frame inputs), a layer name (for multi-layer
+\code{SpatRaster} inputs), or a matching single-layer \code{SpatRaster} or
+matrix to drape over the surface.}
 
 \item{color_mode}{One of \code{"auto"}, \code{"continuous"}, or
 \code{"categorical"}. The default, \code{"auto"}, treats numeric
@@ -52,11 +85,14 @@ columns as continuous and factors, character, and logical columns as
 categorical. Use \code{"categorical"} for numeric IDs or class codes.}
 
 \item{color_range}{The lower and upper limits for continuous colouring.
-Values outside these limits use the nearest endpoint colour. Defaults
-to the finite data range, except for \code{"Z"}, which uses explicit
-\code{zlim} or the data range extended to include -0.5 m and 0 m,
-with its lower limit raised to zero if the upper limit is positive.
-Automatic frame padding does not affect the colour scale. A constant
+Values outside these limits use the nearest endpoint colour. In
+\code{\link{plot_cloud}} / \code{\link{add_cloud}}, defaults to the finite
+data range, except for \code{"Z"}, which uses explicit \code{zlim} or the
+data range extended to include -0.5 m and 0 m, with its lower limit raised
+to zero if the upper limit is positive. In \code{\link{plot_surface}} /
+\code{\link{add_surface}}, defaults to explicit \code{zlim} (when
+colouring by \code{"Z"}) or the finite data range without anchoring to
+zero. Automatic frame padding does not affect the colour scale. A constant
 attribute with a zero-width colour range uses a middle palette colour.}
 
 \item{palette}{Opaque R colours. For continuous colouring, supply at least
@@ -64,12 +100,65 @@ two colours ordered from low to high (default: Viridis). For categorical
 colouring, the default is a qualitative palette. An unnamed palette
 needs at least one colour per observed category, assigned in sorted
 order (factor level order for factors). Use names matching category
-values to keep colours consistent across clouds.}
+values to keep colours consistent across clouds or surfaces.}
 
-\item{guide}{An optional \code{\link{color_guide}()} for the point colours.
-NULL omits the guide.}
+\item{alpha}{Layer opacity in \code{(0, 1]} (default 1, fully opaque). Use
+values below 1 for translucent overlays such as a canopy height model
+draped over a point cloud.}
 
-\item{azimuth}{Camera azimuth in degrees clockwise from north (92 to 178).
+\item{guide}{An optional \code{\link{color_guide}()} for the point or
+surface colours. NULL omits the guide.}
+
+\item{shading}{Surface shading mode for \code{surface_style()}:
+\code{"hillshade"} (default, directional diffuse lighting from surface
+normals), \code{"combined"} (directional hillshade plus Eye-Dome
+Lighting), \code{"matte"} (soft studio lighting with bright highlights,
+shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
+solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
+only), \code{"rayshader"} (additive sky ambient occlusion and ray-traced
+cast shadows via optional package \pkg{rayshader}; regular-grid surfaces
+only), or \code{"none"} (unshaded palette colours).}
+
+\item{shading_strength}{Numeric shading intensity multiplier in
+\code{[0, 3]} (default 1). Values below 1 soften shadows and keep colours
+brighter; values above 1 deepen shadow contrast; 0 disables shading.}
+
+\item{flat}{Logical; if \code{TRUE}, use per-triangle (flat) normals so
+individual triangular facets appear crisp instead of smoothly blended.
+Defaults to \code{FALSE}.}
+
+\item{light_azimuth}{Illumination azimuth in degrees clockwise from north
+(0 to 360) for surface hillshading. Defaults to 225 (southwest, upper-left
+relative to the default camera).}
+
+\item{light_elevation}{Illumination elevation in degrees above horizontal
+(0 to 90) for surface hillshading. Defaults to 45.}
+
+\item{sides}{Logical; if \code{TRUE}, add vertical side walls around the
+surface perimeter down to the bottom of the frame (\code{zlim[1]}).
+Defaults to \code{FALSE}.}
+
+\item{side_color}{Single opaque R colour for the side walls when
+\code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.}
+
+\item{base_plane}{Logical; if \code{TRUE}, draw a flat horizontal reference
+plane at the bottom of the frame (\code{zlim[1]}) beneath the surface
+footprint. Defaults to \code{FALSE}.}
+
+\item{base_color}{Single opaque R colour for the base plane when
+\code{base_plane = TRUE}. Defaults to \code{"#7E828A"}.}
+
+\item{base_shadow}{Logical; if \code{TRUE} (the default) and
+\code{base_plane = TRUE}, shade the base plane with a smooth soft ambient
+occlusion shadow cast by the surface above it.}
+
+\item{z_scale}{Positive vertical exaggeration factor (default 1). Scales
+the displayed vertical dimension of all layers and the frame while keeping
+Z axis tick labels in true metres. Prefer setting \code{z_scale} in
+\code{\link{plot_frame}()} or \code{\link{set_frame}()}; \code{z_scale}
+in \code{surface_style()} is kept as a fallback for single-surface plots.}
+
+\item{azimuth}{Camera azimuth in degrees clockwise from north (0 to 360).
 Defaults to 151.}
 
 \item{elevation}{Camera elevation in degrees above horizontal (5 to 80).
@@ -82,17 +171,16 @@ or \code{"orthographic"}. NULL leaves the default unchanged.}
 exaggerate perspective. NULL keeps the default mild view (about 14.25
 degrees). Do not supply \code{fov} for an orthographic camera.}
 
-\item{panel_px}{Reference side length in pixels for rasterizing each panel's
-point cloud, a whole number from 128 to 3000 (default 900). Auto-fitting
-sets the final panel dimensions without changing the point diameter.
-Increase \code{panel_px} when exporting large high-DPI figures with
-\code{\link{save_plot}()}. Facet labels and the guide take additional
-space in exported figures.}
+\item{panel_px}{Reference side length in pixels for rasterizing each panel,
+a whole number from 128 to 3000 (default 900). Auto-fitting sets the final
+panel dimensions without changing point diameter. Increase \code{panel_px}
+when exporting large high-DPI figures with \code{\link{save_plot}()}.
+Facet labels and the guide take additional space in exported figures.}
 
-\item{view_thinning}{\code{"auto"} (default) thins panels with more than
-500,000 input points. \code{TRUE} always thins and \code{FALSE} never
-thins. Each panel keeps the nearest point per screen-space cell, using
-a finer grid for smaller points or larger \code{panel_px}.}
+\item{view_thinning}{\code{"auto"} (default) thins dense point clouds (more
+than 500,000 points) or large surface grids (more than 160,000 cells) at
+render time. \code{TRUE} always thins/downsamples and \code{FALSE} never
+does.}
 
 \item{edl_strength}{Eye-Dome Lighting strength, from 0 (off) to 500.
 Defaults to 18.}
@@ -102,13 +190,13 @@ in the input coordinate system. Defaults to the midpoint of the input's
 XY bounds.}
 
 \item{plot_width}{The side length of the square plot frame, in metres. By
-default, the smallest square around \code{center} that encloses the cloud
+default, the smallest square around \code{center} that encloses the data
 is padded on each side by 5\% of its width. If all XY coordinates are at
 the centre, the default width is 1 m.}
 
 \item{zlim}{The lower and upper bounds of the vertical frame, in metres.
-Defaults to the cloud's height range with 5\% of its span added at each
-end. For a constant height, the margin is 5\% of the enclosing square's
+Defaults to the data's Z range with 5\% of its span added at each end.
+For a constant height, the margin is 5\% of the enclosing square's
 unpadded width (using at least 1 m as the reference width).}
 
 \item{x_breaks, y_breaks, z_breaks}{Numeric tick positions in metres. NULL uses
@@ -129,10 +217,14 @@ and grid lines are unaffected.}
 }
 \value{
 A settings object for the corresponding argument to
-  \code{\link{plot_cloud}} (and \code{\link{thin_cloud_view}} for
-  \code{camera_view} and \code{plot_frame}).
+  \code{\link{lidRviz}}, \code{\link{plot_cloud}}, \code{\link{plot_surface}}
+  (and \code{\link{thin_cloud_view}} for \code{camera_view} and
+  \code{plot_frame}).
 }
 \description{
-Pass these components to \code{\link{plot_cloud}} to reuse settings across
-figures. Omitted point, camera, and frame settings use the plot defaults.
+Pass these components to \code{\link{lidRviz}}, \code{\link{add_cloud}},
+\code{\link{add_surface}}, \code{\link{plot_cloud}}, or
+\code{\link{plot_surface}} (or the \code{set_*()} verbs) to reuse settings
+across figures. Omitted point, surface, camera, and frame settings use the
+plot defaults.
 }

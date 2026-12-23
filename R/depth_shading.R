@@ -71,3 +71,31 @@ cloud_rgba <- function(buffers, shade = 1, fade = 0) {
   })
   array(c(unlist(rgb, use.names = FALSE), alpha), dim = c(dim(alpha), 4L))
 }
+
+cloud_premult_rgba <- function(buffers) {
+  orient <- function(x) t(x[, ncol(x):1L, drop = FALSE])
+  average2 <- function(x) {
+    rows <- seq.int(1L, nrow(x), 2L)
+    cols <- seq.int(1L, ncol(x), 2L)
+    (x[rows, cols, drop = FALSE] + x[rows, cols + 1L, drop = FALSE] +
+       x[rows + 1L, cols, drop = FALSE] + x[rows + 1L, cols + 1L, drop = FALSE]) / 4
+  }
+  alpha <- average2(orient(buffers$a))
+  denom <- pmax(alpha, .Machine$double.eps)
+  rgb <- lapply(buffers[c("r", "g", "b")], function(channel) {
+    average2(orient(channel)) / denom
+  })
+  array(c(unlist(rgb, use.names = FALSE), alpha), dim = c(dim(alpha), 4L))
+}
+
+composite_scene_layers <- function(layers) {
+  composited <- .Call(
+    C_composite_layers,
+    lapply(layers, `[[`, "r"),
+    lapply(layers, `[[`, "g"),
+    lapply(layers, `[[`, "b"),
+    lapply(layers, `[[`, "a"),
+    lapply(layers, `[[`, "positionz")
+  )
+  cloud_premult_rgba(composited)
+}

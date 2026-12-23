@@ -68,59 +68,11 @@
 #' @export
 plot_cloud <- function(data, points = NULL, camera = NULL, axes = NULL,
                        render = NULL, facets = NULL, frame = NULL) {
-  data <- cloud_data(data)
-  bounds <- cloud_coordinate_bounds(data)
   check_cloud_component(points, "point_style", "points")
-  check_cloud_component(axes, "axis_style", "axes")
-  check_cloud_component(render, "render_options", "render")
-  check_cloud_component(facets, "facet_by", "facets")
-  check_cloud_component(frame, "plot_frame", "frame")
-  point_options <- merge_cloud_component(
-    list(point_px = 5L, color_by = "Z", color_mode = "auto",
-         color_range = NULL, palette = NULL, guide = NULL), points
-  )
-  camera_options <- cloud_camera_options(camera)
-  if (is.null(render)) render <- render_options()
-  panel_px <- render$panel_px
-  view_thinning <- render$view_thinning
-  edl_strength <- render$edl_strength
-  mode <- match.arg(point_options$color_mode, c("auto", "continuous", "categorical"))
-  check_cloud_number(point_options$point_px, "size_px", 1, 8, whole = TRUE)
-
-  settings <- cloud_frame_settings(data, frame$center, frame$plot_width, frame$zlim,
-                                   axes, bounds)
-  groups <- cloud_panel_groups(data, facets)
-  scale <- cloud_color_scale(data, point_options$color_by, mode, point_options$color_range,
-                             point_options$palette, frame$zlim, bounds$Z)
-  legend <- if (!is.null(point_options$guide)) cloud_guide_grob(scale, point_options$guide)
-  geometry <- cloud_camera_frame(settings, camera_options)
-  frame_geom <- geometry$frame
-  radius <- frame_geom$side * point_options$point_px / (2 * panel_px)
-  bins <- min(panel_px, ceiling(2.5 * panel_px / point_options$point_px))
-  panes <- plot_panes_grob(settings, frame_geom$project)
-  axes_grob <- plot_axes_grob(settings, frame_geom$project)
-  dpi <- 120 * panel_px / 900
-  fit <- cloud_panel_fit(frame_geom$project(plot_box_corners(settings)), axes_grob, panel_px, dpi)
-  panel <- function(rows) {
-    count <- if (is.null(rows)) nrow(data) else length(rows)
-    if (isTRUE(view_thinning) || (identical(view_thinning, "auto") && count > 500000L)) {
-      rows <- cloud_view_rows(data, settings, geometry, bins, rows)
-    }
-    positions <- local_cloud_points(data, settings$center, settings$zlim, rows)
-    values <- data[[scale$column]]
-    colors <- cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
-    layer <- render_cloud_layer(positions, colors, radius, geometry$camera, frame_geom,
-                                panel_px, edl_strength)
-    cloud_panel_grob(layer, panes, axes_grob, fit)
-  }
-  panels <- lapply(if (is.null(groups)) list(NULL) else groups, panel)
-  layout <- cloud_figure_layout(groups, facets, legend)
-  figure <- cloud_figure_grob(panels, layout, legend)
-  attr(figure, "lidRviz_export") <- list(panels = panels, layout = layout,
-                                         legend = legend, dpi = dpi,
-                                         panel_px = panel_px)
-  class(figure) <- c("lidRviz_plot", class(figure))
-  figure
+  scene <- lidRviz(camera = camera, axes = axes, frame = frame,
+                   render = render, facets = facets)
+  scene <- add_cloud(scene, data = data, style = points)
+  render_scene(scene)
 }
 
 #' @export
@@ -169,7 +121,8 @@ cloud_frame_settings <- function(data, center, plot_width, zlim, axes,
        z_ticks = axis_breaks(axes$z_breaks, zlim))
 }
 
-render_cloud_layer <- function(positions, colors, radius, camera, frame, resolution, edl_strength) {
+render_cloud_buffers <- function(positions, colors, radius, camera, frame, resolution,
+                                 edl_strength, alpha = 1) {
   buffers <- rasterize_point_disks(
     positions, colors, radius, camera, frame, resolution, parallel = FALSE
   )
@@ -177,7 +130,21 @@ render_cloud_layer <- function(positions, colors, radius, camera, frame, resolut
     depth <- if (frame$fov == 0) buffers$depth else buffers$linear_depth
     eye_dome_shade(depth, buffers$a > 0, frame$side, edl_strength)
   }
-  cloud_rgba(buffers, shade = shade)
+  list(
+    r = buffers$r * shade,
+    g = buffers$g * shade,
+    b = buffers$b * shade,
+    a = buffers$a * alpha,
+    positionz = buffers$positionz
+  )
+}
+
+render_cloud_layer <- function(positions, colors, radius, camera, frame, resolution,
+                               edl_strength, alpha = 1) {
+  buffers <- render_cloud_buffers(
+    positions, colors, radius, camera, frame, resolution, edl_strength, alpha = alpha
+  )
+  cloud_rgba(buffers, shade = 1)
 }
 
 finite_cloud_vector <- function(x, size) {

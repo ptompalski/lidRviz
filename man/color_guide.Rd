@@ -2,9 +2,23 @@
 % Please edit documentation in R/color_guide.R
 \name{color_guide}
 \alias{color_guide}
-\title{Add a guide for point colours}
+\title{Add a guide for point or surface colours}
 \usage{
-color_guide(title = NULL, breaks = NULL, ncol = NULL)
+color_guide(
+  title = NULL,
+  breaks = NULL,
+  labels = NULL,
+  ncol = NULL,
+  position = "right",
+  direction = "auto",
+  bar_width = NULL,
+  bar_height = NULL,
+  text_size = 11,
+  title_size = NULL,
+  text_color = "black",
+  tick_length = 3,
+  label_gap = 4
+)
 }
 \arguments{
 \item{title}{Guide title. NULL uses the name of the colour attribute; an
@@ -14,16 +28,49 @@ empty string omits the title.}
 chooses breaks automatically. Breaks outside the scale limits are
 omitted; use \code{numeric(0)} for a bar without labels.}
 
+\item{labels}{Custom labels for breaks (continuous) or categories
+(categorical). NULL formats breaks or category values automatically.
+Supply a character vector (matching \code{breaks} for continuous scales,
+or named/positional category labels for categorical scales) or a function
+taking the breaks or category values and returning a character vector of
+the same length.}
+
 \item{ncol}{Number of columns for categorical keys. NULL uses enough
-columns for at most 12 keys per column.}
+columns for at most 12 keys per column for side guides, or up to 6 keys
+per row for top/bottom guides.}
+
+\item{position}{Side of the figure where the guide is placed:
+\code{"right"} (default), \code{"left"}, \code{"bottom"}, or \code{"top"}.}
+
+\item{direction}{Orientation of a continuous colour bar: \code{"auto"}
+(default; vertical for \code{"right"}/\code{"left"} and horizontal for
+\code{"bottom"}/\code{"top"}), \code{"vertical"}, or \code{"horizontal"}.}
+
+\item{bar_width, bar_height}{Width and height of a continuous colour bar in
+points. NULL uses \code{12} by \code{108} pt for vertical bars and
+\code{144} by \code{12} pt for horizontal bars.}
+
+\item{text_size}{Font size of break and key labels in points (default 11).}
+
+\item{title_size}{Font size of the guide title in points. NULL uses
+\code{text_size + 1}.}
+
+\item{text_color}{Single opaque R colour for the guide title, labels, and
+tick marks (default \code{"black"}).}
+
+\item{tick_length}{Length of tick marks on a continuous colour bar in
+points (default 3). Use \code{0} to hide tick marks.}
+
+\item{label_gap}{Gap between the tick tips (or bar edge when
+\code{tick_length = 0}) and break labels in points (default 4).}
 }
 \value{
 A settings object for the \code{guide} argument of
-  \code{\link{point_style}}.
+  \code{\link{point_style}} or \code{\link{surface_style}}.
 }
 \description{
-The guide uses the scale that mapped the point colours, before Eye-Dome
-Lighting. It shows a colour bar for a continuous attribute or a key for
-each observed category. Constant attributes use a single key. Missing
-values get a grey key when present.
+The guide uses the scale that mapped the colours, before shading. It shows a
+colour bar for a continuous attribute or a key for each observed category.
+Constant attributes use a single key. Missing values get a grey key when
+present.
 }

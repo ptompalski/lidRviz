@@ -52,12 +52,13 @@ thin_cloud_view <- function(data, camera = NULL, panel_px = 900L, bins = panel_p
   bounds <- cloud_coordinate_bounds(xyz)
   settings <- cloud_frame_settings(xyz, frame$center, frame$plot_width, frame$zlim,
                                    axes = NULL, bounds = bounds)
+  settings$z_scale <- if (is.null(frame$z_scale)) 1 else frame$z_scale
   geometry <- cloud_camera_frame(settings, options)
   rows <- cloud_view_rows(xyz, settings, geometry, bins)
   points <- if (inherits(data, "LAS")) data[rows] else data[rows, , drop = FALSE]
   list(data = points,
        frame = plot_frame(center = settings$center, plot_width = settings$plot_width,
-                          zlim = settings$zlim),
+                          zlim = settings$zlim, z_scale = frame$z_scale),
        camera = camera, render = render,
        points = point_style(color_range = cloud_height_color_limits(bounds$Z, frame$zlim)))
 }
@@ -67,7 +68,7 @@ cloud_view_rows <- function(data, settings, geometry, bins, candidates = NULL) {
   rows <- .Call(
     C_view_bin_rows, data$X, data$Y, data$Z, c(settings$center, mean(settings$zlim)),
     geometry$camera$view[1:3, 1:3], frame$side, frame$distance, frame$fov > 0,
-    as.integer(bins), candidates
+    as.integer(bins), candidates, as.double(frame_z_scale(settings))
   )
   sort.int(rows, method = "radix")
 }
