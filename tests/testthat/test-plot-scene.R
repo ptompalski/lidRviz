@@ -334,3 +334,37 @@ test_that("lidRviz_scene prints lazily and works with grid::grid.draw", {
   expect_s3_class(grid::grid.get("lidRviz-cloud"), "grob")
   expect_null(grid::grid.get("existing-rect"))
 })
+
+test_that("multi-layer scenes support guides on multiple sides and horizontal bottom stacking", {
+  surf <- flat_surface_df(z_val = 2, half = 4)
+  surf$Z <- surf$X + 5
+  cloud <- data.frame(X = c(-2, 0, 2), Y = c(-2, 0, 2), Z = c(0, 5, 10))
+  files <- tempfile(c("split-", "both-bottom-"), fileext = ".png")
+  on.exit(unlink(files))
+
+  p_split <- lidRviz() |>
+    add_cloud(cloud, size_px = 5, guide = color_guide(title = "Point Z", position = "right")) |>
+    add_surface(surf, alpha = 0.5, guide = color_guide(title = "Surf Z", position = "bottom")) |>
+    set_render(panel_px = 128, edl_strength = 0) |>
+    render_scene()
+
+  labels_split <- extract_text_labels(p_split)
+  expect_true(all(c("Point Z", "Surf Z") %in% labels_split))
+  save_plot(p_split, files[1])
+  expect_true(all(dim(png::readPNG(files[1]))[1:2] > 0))
+
+  p_bottom <- lidRviz() |>
+    add_cloud(cloud, size_px = 5, guide = color_guide(title = "Point Z", position = "bottom")) |>
+    add_surface(surf, alpha = 0.5, guide = color_guide(title = "Surf Z", position = "bottom")) |>
+    set_render(panel_px = 128, edl_strength = 0) |>
+    render_scene()
+
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  stacked_bottom <- grid::getGrob(grid::grid.force(p_bottom), "cloud-color-guides")
+  expect_true(inherits(stacked_bottom, "grob"))
+  # Horizontal stacking gives left padding (border[2]) to the second guide
+  expect_equal(as.numeric(stacked_bottom$children[[2L]]$border), c(0, 18, 0, 0))
+  save_plot(p_bottom, files[2])
+  expect_true(all(dim(png::readPNG(files[2]))[1:2] > 0))
+})

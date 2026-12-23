@@ -342,10 +342,13 @@ render_scene <- function(scene) {
   scales <- lapply(layers, build_layer_scale, zlim = frame$zlim)
   guides <- Map(function(layer, scale) {
     if (!is.null(scale) && !is.null(layer$options$guide)) {
-      cloud_guide_grob(scale, layer$options$guide)
+      list(
+        grob = cloud_guide_grob(scale, layer$options$guide),
+        position = guide_effective_position(layer$options$guide)
+      )
     }
   }, layers, scales)
-  legend <- stack_guide_grobs(guides)
+  legend <- assemble_guide_grobs(guides)
 
   geometry <- cloud_camera_frame(settings, camera_options)
   frame_geom <- geometry$frame
