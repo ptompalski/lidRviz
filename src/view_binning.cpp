@@ -8,6 +8,12 @@
 #include <climits>
 
 SEXP composite_layers(SEXP r_list, SEXP g_list, SEXP b_list, SEXP a_list, SEXP posz_list);
+SEXP delaunay_triangulate(SEXP x_sexp, SEXP y_sexp);
+SEXP rasterize_tin_heights(SEXP vx_sexp, SEXP vy_sexp, SEXP vz_sexp,
+                           SEXP tri_sexp, SEXP xmin_sexp, SEXP xmax_sexp,
+                           SEXP ymin_sexp, SEXP ymax_sexp,
+                           SEXP nr_sexp, SEXP nc_sexp);
+SEXP base_plane_shadow(SEXP height_sexp, SEXP dx_sexp, SEXP dy_sexp);
 
 namespace {
 
@@ -83,6 +89,9 @@ SEXP view_bin_rows(SEXP x, SEXP y, SEXP z, SEXP origin, SEXP view, SEXP side,
 const R_CallMethodDef call_entries[] = {
     {"C_view_bin_rows", reinterpret_cast<DL_FUNC>(&view_bin_rows), 11},
     {"C_composite_layers", reinterpret_cast<DL_FUNC>(&composite_layers), 5},
+    {"C_delaunay_triangulate", reinterpret_cast<DL_FUNC>(&delaunay_triangulate), 2},
+    {"C_rasterize_tin_heights", reinterpret_cast<DL_FUNC>(&rasterize_tin_heights), 10},
+    {"C_base_plane_shadow", reinterpret_cast<DL_FUNC>(&base_plane_shadow), 3},
     {nullptr, nullptr, 0}
 };
 

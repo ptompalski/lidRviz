@@ -22,7 +22,8 @@
 #' @param data For \code{add_cloud()}, a \pkg{lidR} LAS object or a data frame
 #'   with finite numeric \code{X}, \code{Y}, and \code{Z} columns in metres.
 #'   For \code{add_surface()}, a \pkg{terra} \code{SpatRaster}, numeric matrix,
-#'   or regular-grid data frame with \code{X}, \code{Y}, and \code{Z} columns.
+#'   regular-grid data frame with \code{X}, \code{Y}, and \code{Z} columns, or
+#'   a \code{"lidRviz_tin"} mesh from \code{\link{surface_tin}()}.
 #' @param style Optional reusable \code{\link{point_style}()} (for
 #'   \code{add_cloud()}) or \code{\link{surface_style}()} (for
 #'   \code{add_surface()}). Inline arguments override fields in \code{style}.
@@ -126,28 +127,36 @@ add_cloud <- function(scene, data, style = NULL, size_px = NULL, color = NULL,
 add_surface <- function(scene, data, style = NULL, color = NULL,
                         color_by = NULL, color_mode = NULL, color_range = NULL,
                         palette = NULL, alpha = NULL, guide = NULL,
-                        shading = NULL, light_azimuth = NULL,
+                        shading = NULL, flat = NULL, light_azimuth = NULL,
                         light_elevation = NULL, sides = NULL,
-                        side_color = NULL) {
+                        side_color = NULL, base_plane = NULL,
+                        base_color = NULL, base_shadow = NULL) {
   scene <- as_lidRviz_scene(scene)
   check_surface_input(data)
   check_cloud_component(style, "surface_style", "style")
   inline <- surface_style(
     color = color, color_by = color_by, color_mode = color_mode,
     color_range = color_range, palette = palette, alpha = alpha, guide = guide,
-    shading = shading, light_azimuth = light_azimuth,
-    light_elevation = light_elevation, sides = sides, side_color = side_color
+    shading = shading, flat = flat, light_azimuth = light_azimuth,
+    light_elevation = light_elevation, sides = sides, side_color = side_color,
+    base_plane = base_plane, base_color = base_color, base_shadow = base_shadow
   )
   defaults <- list(
     color = NULL, color_by = "Z", color_mode = "auto", color_range = NULL,
     palette = NULL, alpha = 1, guide = NULL, shading = "hillshade",
-    light_azimuth = 225, light_elevation = 45, sides = FALSE,
-    side_color = "#E8EBEF", z_scale = NULL
+    flat = FALSE, light_azimuth = 225, light_elevation = 45, sides = FALSE,
+    side_color = "#E8EBEF", base_plane = FALSE, base_color = "#7E828A",
+    base_shadow = TRUE, z_scale = NULL
   )
   options <- merge_layer_style(defaults, style, inline)
-  if (identical(options$shading, "rayshader") &&
-      !requireNamespace("rayshader", quietly = TRUE)) {
-    stop('Package `rayshader` is required for `shading = "rayshader"`.', call. = FALSE)
+  if (identical(options$shading, "rayshader")) {
+    if (inherits(data, "lidRviz_tin")) {
+      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "clay", "combined", or "hillshade" for TIN surfaces.',
+           call. = FALSE)
+    }
+    if (!requireNamespace("rayshader", quietly = TRUE)) {
+      stop('Package `rayshader` is required for `shading = "rayshader"`.', call. = FALSE)
+    }
   }
   options$color_mode <- match.arg(options$color_mode, c("auto", "continuous", "categorical"))
   check_cloud_alpha(options$alpha)
@@ -157,6 +166,14 @@ add_surface <- function(scene, data, style = NULL, color = NULL,
 }
 
 check_surface_input <- function(data) {
+  if (inherits(data, "lidRviz_tin")) {
+    if (!is.data.frame(data$vertices) || !is.matrix(data$triangles) ||
+        nrow(data$triangles) < 1L || ncol(data$triangles) != 3L) {
+      stop("`data` is not a valid `lidRviz_tin` object; create one with `surface_tin()`.",
+           call. = FALSE)
+    }
+    return(invisible(NULL))
+  }
   if (inherits(data, "SpatRaster")) {
     if (!requireNamespace("terra", quietly = TRUE)) {
       stop("Package `terra` is required to plot SpatRaster objects.", call. = FALSE)
@@ -184,7 +201,7 @@ check_surface_input <- function(data) {
     if (nrow(data) == 0L) stop("`data` contains no grid cells.", call. = FALSE)
     return(invisible(NULL))
   }
-  stop("`data` must be a terra SpatRaster, numeric matrix, or regular-grid data frame with X, Y, and Z columns.",
+  stop("`data` must be a terra SpatRaster, numeric matrix, regular-grid data frame with X, Y, and Z columns, or a `surface_tin()` object.",
        call. = FALSE)
 }
 
@@ -341,11 +358,11 @@ render_scene <- function(scene) {
     for (i in seq_along(layers)) {
       layer <- layers[[i]]
       scale <- scales[[i]]
-      buf <- render_layer_for_panel(
+      bufs <- render_layer_for_panel(
         layer, scale, pname, settings, geometry, frame_geom,
         panel_px, view_thinning, edl_strength
       )
-      if (!is.null(buf)) buffers_list[[length(buffers_list) + 1L]] <- buf
+      if (!is.null(bufs)) buffers_list <- c(buffers_list, bufs)
     }
     rgba <- if (length(buffers_list) == 1L) {
       cloud_rgba(buffers_list[[1L]], shade = 1)
@@ -498,10 +515,10 @@ render_layer_for_panel <- function(layer, scale, pname, settings, geometry,
       values <- layer$data[[scale$column]]
       cloud_point_colors(if (is.null(rows)) values else values[rows], scale)
     }
-    return(render_cloud_buffers(
+    return(list(render_cloud_buffers(
       positions, colors, radius, geometry$camera, frame_geom,
       panel_px, edl_strength, alpha = opts$alpha
-    ))
+    )))
   }
 
   panel <- if (layer$faceted) {
@@ -510,6 +527,17 @@ render_layer_for_panel <- function(layer, scale, pname, settings, geometry,
     layer$parsed$panels[[idx]]
   } else {
     layer$parsed$panels[[1L]]
+  }
+  if (identical(panel$type, "tin")) {
+    colors <- if (!is.null(opts$color)) {
+      opts$color
+    } else {
+      cloud_point_colors(panel$color, scale)
+    }
+    return(render_surface_buffers(
+      panel, colors, settings, geometry$camera, frame_geom,
+      panel_px, opts, edl_strength, scale = scale
+    ))
   }
   cells <- nrow(panel$z) * ncol(panel$z)
   if (isTRUE(view_thinning)) {
@@ -525,6 +553,6 @@ render_layer_for_panel <- function(layer, scale, pname, settings, geometry,
   }
   render_surface_buffers(
     panel, colors, settings, geometry$camera, frame_geom,
-    panel_px, opts, edl_strength
+    panel_px, opts, edl_strength, scale = scale
   )
 }

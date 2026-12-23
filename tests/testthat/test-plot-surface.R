@@ -21,7 +21,7 @@ surface_raster_layer <- function(plot) {
 
 test_that("invalid surface inputs, style options, and framing are rejected", {
   mat <- small_dem_matrix()
-  expect_error(plot_surface(1:9), "SpatRaster, numeric matrix, or regular-grid data frame")
+  expect_error(plot_surface(1:9), "SpatRaster, numeric matrix, regular-grid data frame")
   expect_error(plot_surface(matrix(1:3, nrow = 1)), "at least 2 rows and 2 columns")
   expect_error(plot_surface(matrix(letters[1:4], 2, 2)), "must be numeric")
   bad_inf <- mat; bad_inf[1, 1] <- Inf
@@ -46,6 +46,10 @@ test_that("invalid surface inputs, style options, and framing are rejected", {
   expect_error(surface_style(light_elevation = 95), "from 0 to 90")
   expect_error(surface_style(sides = "yes"), "TRUE or FALSE")
   expect_error(surface_style(side_color = c("#111111", "#222222")), "single colour")
+  expect_error(surface_style(flat = "yes"), "TRUE or FALSE")
+  expect_error(surface_style(base_plane = 1), "TRUE or FALSE")
+  expect_error(surface_style(base_color = "not-a-color"), "invalid color")
+  expect_error(surface_style(base_shadow = "yes"), "TRUE or FALSE")
   expect_error(surface_style(z_scale = 0), "z_scale")
   expect_error(surface_style(guide = TRUE), "color_guide")
 })
@@ -262,4 +266,132 @@ test_that("rayshader shading adds cast shadows and ambient occlusion when instal
   r_rs2 <- as.vector(surface_raster_layer(p_rs2))
   expect_false(identical(r_hill, r_rs1))
   expect_false(identical(r_rs1, r_rs2))
+})
+
+test_that("surface_tin builds valid TINs with decimation, filtering, and custom triangles", {
+  # Regular grid with co-circular quads tests Bowyer-Watson tie-breaking
+  df <- small_dem_df(offset = 10)
+  tin_grid <- surface_tin(df)
+  expect_s3_class(tin_grid, "lidRviz_tin")
+  expect_equal(nrow(tin_grid$vertices), nrow(df))
+  expect_equal(nrow(tin_grid$triangles), 2L * 4L * 4L)
+  expect_output(print(tin_grid), "lidRviz_tin")
+
+  # All triangles are CCW in (X, Y)
+  v <- tin_grid$vertices
+  tr <- tin_grid$triangles
+  area2 <- (v$X[tr[, 2L]] - v$X[tr[, 1L]]) * (v$Y[tr[, 3L]] - v$Y[tr[, 1L]]) -
+    (v$Y[tr[, 2L]] - v$Y[tr[, 1L]]) * (v$X[tr[, 3L]] - v$X[tr[, 1L]])
+  expect_true(all(area2 > 0))
+
+  # Duplicate (X, Y) keeps highest Z
+  dup <- rbind(df, transform(df[1L, ], Z = df$Z[1L] + 5))
+  tin_dup <- surface_tin(dup)
+  expect_equal(nrow(tin_dup$vertices), nrow(df))
+  expect_equal(max(tin_dup$vertices$Z), max(dup$Z))
+
+  # Decimation (res), min_z, and max_edge filtering
+  pts <- data.frame(
+    X = c(0, 1, 2, 0.2, 4, 4, 2, 8, 8),
+    Y = c(0, 0.5, 0, 2, 0, 4, 4, 0, 4),
+    Z = c(1, 5, 6, 8, 7, 9, 10, 4, 6)
+  )
+  tin_dec <- surface_tin(pts, res = 3, min_z = 2)
+  expect_true(all(tin_dec$vertices$Z >= 2))
+  expect_lt(nrow(tin_dec$vertices), nrow(pts))
+
+  tin_full <- surface_tin(pts)
+  tin_trim <- surface_tin(pts, max_edge = 4.5)
+  expect_lt(nrow(tin_trim$triangles), nrow(tin_full$triangles))
+
+  # Explicit triangles (CW input gets reoriented to CCW)
+  tri_pts <- data.frame(X = c(0, 1, 0), Y = c(0, 0, 1), Z = c(2, 3, 4))
+  tin_cw <- surface_tin(tri_pts, triangles = matrix(c(1L, 3L, 2L), nrow = 1L))
+  expect_equal(tin_cw$triangles, matrix(c(1L, 2L, 3L), nrow = 1L))
+
+  # Validation errors
+  expect_error(surface_tin(tri_pts[1:2, ]), "At least 3")
+  collinear <- data.frame(X = c(0, 1, 2), Y = c(0, 0, 0), Z = c(1, 2, 3))
+  expect_error(surface_tin(collinear), "collinear")
+  expect_error(surface_tin(pts, res = 0), "positive finite")
+  expect_error(surface_tin(pts, max_edge = 0.01), "No triangles")
+  expect_error(surface_tin(tri_pts, triangles = matrix(c(1L, 2L, 9L), nrow = 1L)),
+               "vertex indices outside")
+})
+
+test_that("flat shading, clay shading, and shadowed base_plane work on grids and TINs", {
+  render <- render_options(panel_px = 128, edl_strength = 6)
+  df <- small_dem_df(offset = 10)
+  frame <- plot_frame(zlim = c(0, 18))
+
+  # Regular grid: flat vs smooth, clay shading, base_plane with and without shadow
+  p_smooth <- plot_surface(
+    df, frame = frame, render = render,
+    surface = surface_style(color = "#F4F5F7", flat = FALSE, shading = "clay")
+  )
+  p_flat <- plot_surface(
+    df, frame = frame, render = render,
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay")
+  )
+  expect_false(identical(
+    as.vector(surface_raster_layer(p_smooth)),
+    as.vector(surface_raster_layer(p_flat))
+  ))
+
+  p_base_plain <- plot_surface(
+    df, frame = frame, render = render,
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+                            base_plane = TRUE, base_shadow = FALSE)
+  )
+  p_base_shadow <- plot_surface(
+    df, frame = frame, render = render,
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+                            base_plane = TRUE, base_shadow = TRUE)
+  )
+  r_no_base <- grDevices::col2rgb(as.vector(surface_raster_layer(p_flat)), alpha = TRUE)
+  r_plain <- grDevices::col2rgb(as.vector(surface_raster_layer(p_base_plain)), alpha = TRUE)
+  r_shadow <- grDevices::col2rgb(as.vector(surface_raster_layer(p_base_shadow)), alpha = TRUE)
+  expect_gt(sum(r_plain[4L, ] > 0L), sum(r_no_base[4L, ] > 0L))
+  # Shadowed base plane is strictly darker on average over the base pixels
+  base_only <- (r_plain[4L, ] > 0L) & (r_no_base[4L, ] == 0L)
+  expect_true(any(base_only))
+  expect_lt(mean(r_shadow[1L, base_only]), mean(r_plain[1L, base_only]))
+
+  # TIN: clay constant colour, flat/smooth continuous Z, categorical column, and sides
+  tin <- surface_tin(df)
+  p_tin_clay <- plot_surface(
+    tin, frame = frame, render = render,
+    surface = surface_style(color = "#F4F5F7", flat = TRUE, shading = "clay",
+                            base_plane = TRUE)
+  )
+  p_tin_smooth <- plot_surface(
+    tin, frame = frame, render = render,
+    surface = surface_style(color_by = "Z", flat = FALSE, shading = "hillshade")
+  )
+  p_tin_flat_z <- plot_surface(
+    tin, frame = frame, render = render,
+    surface = surface_style(color_by = "Z", flat = TRUE, shading = "clay", sides = TRUE)
+  )
+  p_tin_cat <- plot_surface(
+    tin, frame = frame, render = render,
+    surface = surface_style(color_by = "zone", color_mode = "categorical", flat = TRUE)
+  )
+  expect_s3_class(p_tin_clay, "lidRviz_plot")
+  expect_s3_class(p_tin_smooth, "lidRviz_plot")
+  expect_s3_class(p_tin_flat_z, "lidRviz_plot")
+  expect_s3_class(p_tin_cat, "lidRviz_plot")
+  expect_false(identical(
+    as.vector(surface_raster_layer(p_tin_smooth)),
+    as.vector(surface_raster_layer(p_tin_flat_z))
+  ))
+
+  # Unsupported options on single TIN
+  expect_error(
+    plot_surface(tin, surface = surface_style(shading = "rayshader"), render = render),
+    "regular-grid surfaces"
+  )
+  expect_error(
+    plot_surface(tin, facets = facet_by("zone"), render = render),
+    "not supported for a single TIN"
+  )
 })

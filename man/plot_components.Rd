@@ -30,10 +30,14 @@ surface_style(
   alpha = NULL,
   guide = NULL,
   shading = NULL,
+  flat = NULL,
   light_azimuth = NULL,
   light_elevation = NULL,
   sides = NULL,
   side_color = NULL,
+  base_plane = NULL,
+  base_color = NULL,
+  base_shadow = NULL,
   z_scale = NULL
 )
 
@@ -107,10 +111,16 @@ surface colours. NULL omits the guide.}
 \item{shading}{Surface shading mode for \code{surface_style()}:
 \code{"hillshade"} (default, directional diffuse lighting from surface
 normals), \code{"combined"} (directional hillshade plus Eye-Dome
-Lighting), \code{"edl"} (Eye-Dome Lighting only), \code{"rayshader"}
-(directional hillshade plus ray-traced cast shadows and sky ambient
-occlusion via optional package \pkg{rayshader}), or \code{"none"}
-(unshaded palette colours).}
+Lighting), \code{"clay"} (matte studio lighting with bright highlights,
+shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
+solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
+only), \code{"rayshader"} (directional hillshade plus ray-traced cast
+shadows and sky ambient occlusion via optional package \pkg{rayshader};
+regular-grid surfaces only), or \code{"none"} (unshaded palette colours).}
+
+\item{flat}{Logical; if \code{TRUE}, use per-triangle (flat) normals so
+individual triangular facets appear crisp instead of smoothly blended.
+Defaults to \code{FALSE}.}
 
 \item{light_azimuth}{Illumination azimuth in degrees clockwise from north
 (0 to 360) for surface hillshading. Defaults to 225 (southwest, upper-left
@@ -125,6 +135,17 @@ Defaults to \code{FALSE}.}
 
 \item{side_color}{Single opaque R colour for the side walls when
 \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.}
+
+\item{base_plane}{Logical; if \code{TRUE}, draw a flat horizontal reference
+plane at the bottom of the frame (\code{zlim[1]}) beneath the surface
+footprint. Defaults to \code{FALSE}.}
+
+\item{base_color}{Single opaque R colour for the base plane when
+\code{base_plane = TRUE}. Defaults to \code{"#7E828A"}.}
+
+\item{base_shadow}{Logical; if \code{TRUE} (the default) and
+\code{base_plane = TRUE}, shade the base plane with a smooth soft ambient
+occlusion shadow cast by the surface above it.}
 
 \item{z_scale}{Positive vertical exaggeration factor (default 1). Scales
 the displayed vertical dimension of all layers and the frame while keeping

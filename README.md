@@ -155,8 +155,9 @@ plot_cloud(
 ## Surface models
 
 `plot_surface()` plots digital elevation models (DEM), digital surface
-models (DSM), and canopy height models (CHM) from `terra::SpatRaster`
-objects, numeric matrices, or regular-grid data frames (`X`, `Y`, `Z`).
+models (DSM), canopy height models (CHM), and triangulated irregular
+networks (TIN) from `terra::SpatRaster` objects, numeric matrices,
+regular-grid data frames (`X`, `Y`, `Z`), or `surface_tin()` meshes.
 It shares `camera_view()`, `axis_style()`, `plot_frame()`,
 `color_guide()`, `render_options()`, `facet_by()`, and `save_plot()`
 with `plot_cloud()`, with surface-specific options in `surface_style()`.
@@ -198,11 +199,15 @@ plot_surface(
 ### Surface shading
 
 `surface_style(shading = ...)` supports `"none"`, `"hillshade"`
-(default), `"edl"`, `"combined"` (hillshade + Eye-Dome Lighting), and
-`"rayshader"` (cast shadows and sky ambient occlusion via the optional
-`rayshader` package). Use `light_azimuth` and `light_elevation` to
-adjust illumination, and `z_scale` for vertical exaggeration while
-keeping Z tick labels in true metres.
+(default), `"edl"`, `"combined"` (hillshade + Eye-Dome Lighting),
+`"clay"` (matte studio lighting for sculpted or constant-colour
+surfaces), and `"rayshader"` (cast shadows and sky ambient occlusion
+via the optional `rayshader` package). Set `flat = TRUE` for crisp
+per-triangle faceted normals, `base_plane = TRUE` for a floating-sheet
+horizontal reference plane with a soft under-surface shadow,
+`light_azimuth` and `light_elevation` to adjust illumination, and
+`plot_frame(z_scale = ...)` for vertical exaggeration while keeping Z
+tick labels in true metres.
 
 ![](docs/plot-surface-shading.png)
 
@@ -211,6 +216,30 @@ plot_surface(chm, surface = surface_style(shading = "none"))
 plot_surface(chm, surface = surface_style(shading = "hillshade"))
 plot_surface(chm, surface = surface_style(shading = "combined"))
 plot_surface(chm, surface = surface_style(shading = "rayshader"))
+```
+
+### Faceted TIN surfaces
+
+Build a 2D Delaunay triangulated canopy surface directly from a `lidR`
+LAS object or data frame with `surface_tin()`, optionally keeping the
+highest point per grid cell (`res`) and dropping low returns (`min_z`)
+or long boundary triangles (`max_edge`). Combine `flat = TRUE`,
+`shading = "clay"`, constant `color`, and `base_plane = TRUE` for a
+clean faceted canopy sheet floating above a softly shadowed base plane:
+
+``` r
+tin <- surface_tin(pointcloud, res = 2, min_z = 2)
+
+plot_surface(
+  tin,
+  surface = surface_style(
+    color = "#F4F5F7",
+    flat = TRUE,
+    shading = "clay",
+    base_plane = TRUE
+  ),
+  axes = axis_style(show_axes = FALSE, show_grid = FALSE, show_panes = FALSE)
+)
 ```
 
 ### Faceting multi-layer rasters

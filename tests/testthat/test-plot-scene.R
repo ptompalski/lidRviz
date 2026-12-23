@@ -263,6 +263,35 @@ test_that("mixed-layer faceting repeats non-faceted surfaces across panels", {
   expect_error(render_scene(bad), "did not match any layer")
 })
 
+test_that("TIN surfaces and shadowed base planes compose with point clouds in scenes", {
+  pts <- expand.grid(X = seq(-4, 4, by = 2), Y = seq(-4, 4, by = 2))
+  pts$Z <- 8 + 4 * exp(-(pts$X^2 + pts$Y^2) / 10)
+  tin <- surface_tin(pts)
+  cloud <- data.frame(
+    X = c(-3, -1, 0, 1, 3),
+    Y = c(-2, 1, 0, -1, 2),
+    Z = c(1, 5, 13, 4, 2)
+  )
+  frame <- plot_frame(zlim = c(0, 15))
+
+  p_no_base <- lidRviz(frame = frame, render = render_options(panel_px = 128, edl_strength = 6)) |>
+    add_cloud(cloud, size_px = 5) |>
+    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "clay", alpha = 0.7) |>
+    render_scene()
+
+  p_with_base <- lidRviz(frame = frame, render = render_options(panel_px = 128, edl_strength = 6)) |>
+    add_cloud(cloud, size_px = 5) |>
+    add_surface(tin, color = "#F4F5F7", flat = TRUE, shading = "clay",
+                alpha = 0.7, base_plane = TRUE) |>
+    render_scene()
+
+  expect_s3_class(p_no_base, "lidRviz_plot")
+  expect_s3_class(p_with_base, "lidRviz_plot")
+  a_no <- grDevices::col2rgb(as.vector(scene_raster(p_no_base)), alpha = TRUE)[4L, ]
+  a_with <- grDevices::col2rgb(as.vector(scene_raster(p_with_base)), alpha = TRUE)[4L, ]
+  expect_gt(sum(a_with > 0L), sum(a_no > 0L))
+})
+
 test_that("pipe order is flexible for multi-layer SpatRaster faceting", {
   skip_if_not_installed("terra")
   r1 <- terra::rast(matrix(1:9, 3, 3), extent = c(-2, 2, -2, 2))

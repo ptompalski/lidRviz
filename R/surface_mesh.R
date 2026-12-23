@@ -1,4 +1,7 @@
 surface_data <- function(data, facets, color_by) {
+  if (inherits(data, "lidRviz_tin")) {
+    return(surface_from_tin(data, facets, color_by))
+  }
   if (inherits(data, "SpatRaster")) {
     return(surface_from_raster(data, facets, color_by))
   }
@@ -8,8 +11,43 @@ surface_data <- function(data, facets, color_by) {
   if (is.data.frame(data)) {
     return(surface_from_dataframe(data, facets, color_by))
   }
-  stop("`data` must be a terra SpatRaster, numeric matrix, or regular-grid data frame with X, Y, and Z columns.",
+  stop("`data` must be a terra SpatRaster, numeric matrix, regular-grid data frame with X, Y, and Z columns, or a `surface_tin()` object.",
        call. = FALSE)
+}
+
+surface_from_tin <- function(data, facets, color_by) {
+  if (!is.null(facets)) {
+    stop("`facets` is not supported for a single TIN surface.", call. = FALSE)
+  }
+  verts <- data$vertices
+  if (is.null(color_by)) color_by <- "Z"
+  if (!is.character(color_by) || length(color_by) != 1L || is.na(color_by) || !nzchar(color_by)) {
+    stop("`color_by` must be a single column name in the TIN vertices.", call. = FALSE)
+  }
+  if (!color_by %in% names(verts)) {
+    stop(sprintf("Column `%s` was not found in the TIN vertices.", color_by), call. = FALSE)
+  }
+  color_vals <- verts[[color_by]]
+  if (!(is.numeric(color_vals) || is.factor(color_vals) ||
+        is.character(color_vals) || is.logical(color_vals))) {
+    stop(sprintf("Column `%s` must be numeric, factor, character, or logical.", color_by),
+         call. = FALSE)
+  }
+  bounds <- data$bounds
+  if (is.null(bounds)) {
+    bounds <- list(X = range(verts$X), Y = range(verts$Y), Z = range(verts$Z))
+  }
+  panel <- list(
+    type = "tin",
+    vertices = verts,
+    triangles = data$triangles,
+    x = bounds$X,
+    y = bounds$Y,
+    z = verts$Z,
+    color = color_vals,
+    color_is_z = identical(color_by, "Z")
+  )
+  list(panels = list(panel), panel_names = NULL, color_name = color_by, bounds = bounds)
 }
 
 surface_from_raster <- function(data, facets, color_by) {
@@ -583,8 +621,72 @@ build_surface_sides <- function(vertices, tris_1based, y_base, side_color) {
   )
 }
 
+expand_flat_triangles <- function(vertices, tris_1based, uv = NULL) {
+  v1 <- vertices[tris_1based[, 1L], , drop = FALSE]
+  v2 <- vertices[tris_1based[, 2L], , drop = FALSE]
+  v3 <- vertices[tris_1based[, 3L], , drop = FALSE]
+  e1 <- v2 - v1
+  e2 <- v3 - v1
+  fn <- cbind(
+    e1[, 2L] * e2[, 3L] - e1[, 3L] * e2[, 2L],
+    e1[, 3L] * e2[, 1L] - e1[, 1L] * e2[, 3L],
+    e1[, 1L] * e2[, 2L] - e1[, 2L] * e2[, 1L]
+  )
+  flip <- fn[, 2L] < 0
+  if (any(flip)) {
+    tmp <- v2[flip, , drop = FALSE]
+    v2[flip, ] <- v3[flip, , drop = FALSE]
+    v3[flip, ] <- tmp
+    fn[flip, ] <- -fn[flip, , drop = FALSE]
+    if (!is.null(uv)) {
+      t_tmp <- tris_1based[flip, 2L]
+      tris_1based[flip, 2L] <- tris_1based[flip, 3L]
+      tris_1based[flip, 3L] <- t_tmp
+    }
+  }
+  len <- sqrt(rowSums(fn^2))
+  ok <- len > .Machine$double.eps
+  if (any(ok)) fn[ok, ] <- fn[ok, , drop = FALSE] / len[ok]
+  if (any(!ok)) {
+    fn[!ok, ] <- matrix(c(0, 1, 0), nrow = sum(!ok), ncol = 3L, byrow = TRUE)
+  }
+
+  ntri <- nrow(tris_1based)
+  verts_flat <- matrix(0, nrow = 3L * ntri, ncol = 3L)
+  verts_flat[seq.int(1L, 3L * ntri, by = 3L), ] <- v1
+  verts_flat[seq.int(2L, 3L * ntri, by = 3L), ] <- v2
+  verts_flat[seq.int(3L, 3L * ntri, by = 3L), ] <- v3
+
+  norms_flat <- fn[rep(seq_len(ntri), each = 3L), , drop = FALSE]
+  idx0 <- matrix(seq.int(0L, 3L * ntri - 1L), ncol = 3L, byrow = TRUE)
+
+  uv_flat <- if (!is.null(uv)) {
+    out_uv <- matrix(0, nrow = 3L * ntri, ncol = 2L)
+    out_uv[seq.int(1L, 3L * ntri, by = 3L), ] <- uv[tris_1based[, 1L], , drop = FALSE]
+    out_uv[seq.int(2L, 3L * ntri, by = 3L), ] <- uv[tris_1based[, 2L], , drop = FALSE]
+    out_uv[seq.int(3L, 3L * ntri, by = 3L), ] <- uv[tris_1based[, 3L], , drop = FALSE]
+    out_uv
+  }
+
+  list(vertices = verts_flat, normals = norms_flat, indices = idx0, uv = uv_flat)
+}
+
+rasterize_scene_buffers <- function(meshes, camera, frame, resolution) {
+  side <- frame$side
+  near <- if (is.null(frame$near_plane)) min(0.1, side / 2) else frame$near_plane
+  rayvertex::rasterize_scene(
+    rayvertex::scene_from_list(meshes),
+    width = 2L * resolution, height = 2L * resolution, fsaa = 1, debug = "all", plot = FALSE,
+    transparent_background = TRUE, shadow_map = FALSE, fov = frame$fov,
+    lookfrom = camera$view[3, 1:3] * frame$distance, lookat = c(0, 0, 0),
+    ortho_dimensions = rep(side, 2), near_plane = near,
+    far_plane = frame$distance + 2 * side, parallel = FALSE
+  )
+}
+
 rasterize_surface_mesh <- function(panel, colors, settings, camera, frame, resolution,
-                                   sides, side_color, shadow = NULL) {
+                                   sides, side_color, shadow = NULL, flat = FALSE,
+                                   constant_color = NULL) {
   nr <- nrow(panel$z)
   nc <- ncol(panel$z)
   valid <- is.finite(panel$z)
@@ -601,26 +703,63 @@ rasterize_surface_mesh <- function(panel, colors, settings, camera, frame, resol
   z_full <- rep(settings$center[2L] - panel$y, times = nc)
   vertices <- cbind(x = x_full[used], y = y_full[used], z = z_full[used])
 
-  # Clamp UVs slightly inside (0, 1) to avoid fmod(1, 1) == 0 wrap-around in rayvertex.
-  eps <- 1e-5
-  u_full <- rep(seq(eps, 1 - eps, length.out = nc), each = nr)
-  v_full <- rep(seq(1 - eps, eps, length.out = nr), times = nc)
-  uv <- cbind(u_full[used], v_full[used])
-  normals <- compute_vertex_normals(vertices, tris_compact)
-  idx0 <- tris_compact - 1L
+  use_solid <- !is.null(constant_color) && is.null(shadow)
+  if (use_solid) {
+    if (isTRUE(flat)) {
+      exp_mesh <- expand_flat_triangles(vertices, tris_compact)
+      top_mesh <- rayvertex::construct_mesh(
+        vertices = exp_mesh$vertices, indices = exp_mesh$indices,
+        normals = exp_mesh$normals, norm_indices = exp_mesh$indices,
+        material = rayvertex::material_list(
+          type = "color", diffuse = constant_color, culling = "none"
+        )
+      )
+    } else {
+      normals <- compute_vertex_normals(vertices, tris_compact)
+      idx0 <- tris_compact - 1L
+      top_mesh <- rayvertex::construct_mesh(
+        vertices = vertices, indices = idx0,
+        normals = normals, norm_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", diffuse = constant_color, culling = "none"
+        )
+      )
+    }
+  } else {
+    # Clamp UVs slightly inside (0, 1) to avoid fmod(1, 1) == 0 wrap-around in rayvertex.
+    eps <- 1e-5
+    u_full <- rep(seq(eps, 1 - eps, length.out = nc), each = nr)
+    v_full <- rep(seq(1 - eps, eps, length.out = nr), times = nc)
+    uv <- cbind(u_full[used], v_full[used])
 
-  tex_file <- tempfile(fileext = ".png")
-  on.exit(unlink(tex_file), add = TRUE)
-  write_surface_texture(colors, valid, nr, nc, tex_file, shadow = shadow)
+    tex_file <- tempfile(fileext = ".png")
+    on.exit(unlink(tex_file), add = TRUE)
+    write_surface_texture(colors, valid, nr, nc, tex_file, shadow = shadow)
 
-  top_mesh <- rayvertex::construct_mesh(
-    vertices = vertices, indices = idx0,
-    normals = normals, norm_indices = idx0,
-    texcoords = uv, tex_indices = idx0,
-    material = rayvertex::material_list(
-      type = "color", texture_location = tex_file, culling = "none"
-    )
-  )
+    if (isTRUE(flat)) {
+      exp_mesh <- expand_flat_triangles(vertices, tris_compact, uv = uv)
+      top_mesh <- rayvertex::construct_mesh(
+        vertices = exp_mesh$vertices, indices = exp_mesh$indices,
+        normals = exp_mesh$normals, norm_indices = exp_mesh$indices,
+        texcoords = exp_mesh$uv, tex_indices = exp_mesh$indices,
+        material = rayvertex::material_list(
+          type = "color", texture_location = tex_file, culling = "none"
+        )
+      )
+    } else {
+      normals <- compute_vertex_normals(vertices, tris_compact)
+      idx0 <- tris_compact - 1L
+      top_mesh <- rayvertex::construct_mesh(
+        vertices = vertices, indices = idx0,
+        normals = normals, norm_indices = idx0,
+        texcoords = uv, tex_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", texture_location = tex_file, culling = "none"
+        )
+      )
+    }
+  }
+
   meshes <- list(top_mesh)
   if (isTRUE(sides)) {
     y_base <- (settings$zlim[1L] - mid_z) * z_scale
@@ -628,19 +767,303 @@ rasterize_surface_mesh <- function(panel, colors, settings, camera, frame, resol
     if (!is.null(side_mesh)) meshes <- c(meshes, list(side_mesh))
   }
 
-  side <- frame$side
-  near <- if (is.null(frame$near_plane)) min(0.1, side / 2) else frame$near_plane
-  rayvertex::rasterize_scene(
-    rayvertex::scene_from_list(meshes),
-    width = 2L * resolution, height = 2L * resolution, fsaa = 1, debug = "all", plot = FALSE,
-    transparent_background = TRUE, shadow_map = FALSE, fov = frame$fov,
-    lookfrom = camera$view[3, 1:3] * frame$distance, lookat = c(0, 0, 0),
-    ortho_dimensions = rep(side, 2), near_plane = near,
-    far_plane = frame$distance + 2 * side, parallel = FALSE
+  rasterize_scene_buffers(meshes, camera, frame, resolution)
+}
+
+write_palette_texture <- function(palette, file) {
+  n <- length(palette)
+  rgb_mat <- grDevices::col2rgb(palette) / 255
+  img <- array(0, dim = c(2L, n, 3L))
+  for (ch in 1:3) {
+    img[1L, , ch] <- rgb_mat[ch, ]
+    img[2L, , ch] <- rgb_mat[ch, ]
+  }
+  png::writePNG(img, target = file)
+  file
+}
+
+build_grouped_tin_meshes <- function(vertices, tris_1based, tri_colors, flat,
+                                     smooth_normals = NULL) {
+  groups <- split(seq_len(nrow(tris_1based)), tri_colors)
+  lapply(names(groups), function(col) {
+    sub_tris <- tris_1based[groups[[col]], , drop = FALSE]
+    if (isTRUE(flat)) {
+      exp_mesh <- expand_flat_triangles(vertices, sub_tris)
+      rayvertex::construct_mesh(
+        vertices = exp_mesh$vertices, indices = exp_mesh$indices,
+        normals = exp_mesh$normals, norm_indices = exp_mesh$indices,
+        material = rayvertex::material_list(
+          type = "color", diffuse = col, culling = "none"
+        )
+      )
+    } else {
+      used <- sort(unique(as.vector(sub_tris)))
+      remap <- integer(nrow(vertices))
+      remap[used] <- seq_along(used)
+      idx0 <- matrix(remap[sub_tris], ncol = 3L) - 1L
+      rayvertex::construct_mesh(
+        vertices = vertices[used, , drop = FALSE], indices = idx0,
+        normals = smooth_normals[used, , drop = FALSE], norm_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", diffuse = col, culling = "none"
+        )
+      )
+    }
+  })
+}
+
+rasterize_tin_mesh <- function(panel, colors, settings, camera, frame, resolution,
+                               sides, side_color, flat = FALSE,
+                               constant_color = NULL, scale = NULL) {
+  z_scale <- frame_z_scale(settings)
+  mid_z <- mean(settings$zlim)
+  verts_df <- panel$vertices
+  vertices <- cbind(
+    x = verts_df$X - settings$center[1L],
+    y = (verts_df$Z - mid_z) * z_scale,
+    z = settings$center[2L] - verts_df$Y
+  )
+  tris <- panel$triangles
+  smooth_normals <- if (!isTRUE(flat)) compute_vertex_normals(vertices, tris) else NULL
+
+  if (!is.null(constant_color)) {
+    if (isTRUE(flat)) {
+      exp_mesh <- expand_flat_triangles(vertices, tris)
+      meshes <- list(rayvertex::construct_mesh(
+        vertices = exp_mesh$vertices, indices = exp_mesh$indices,
+        normals = exp_mesh$normals, norm_indices = exp_mesh$indices,
+        material = rayvertex::material_list(
+          type = "color", diffuse = constant_color, culling = "none"
+        )
+      ))
+    } else {
+      idx0 <- tris - 1L
+      meshes <- list(rayvertex::construct_mesh(
+        vertices = vertices, indices = idx0,
+        normals = smooth_normals, norm_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", diffuse = constant_color, culling = "none"
+        )
+      ))
+    }
+  } else if (!isTRUE(flat) && !is.null(scale) && identical(scale$mode, "continuous")) {
+    vals <- as.numeric(panel$color)
+    ok_v <- is.finite(vals)
+    tri_ok <- ok_v[tris[, 1L]] & ok_v[tris[, 2L]] & ok_v[tris[, 3L]]
+    meshes <- list()
+    if (any(tri_ok)) {
+      tex_file <- tempfile(fileext = ".png")
+      on.exit(unlink(tex_file), add = TRUE)
+      write_palette_texture(scale$palette, tex_file)
+      span <- diff(scale$limits)
+      eps <- 1 / (2 * max(length(scale$palette), 2L))
+      t_norm <- if (span == 0) rep(0.5, length(vals)) else (vals - scale$limits[1L]) / span
+      t_norm[!ok_v] <- 0.5
+      u <- eps + pmin(pmax(t_norm, 0), 1) * (1 - 2 * eps)
+      uv <- cbind(u, rep(0.5, length(u)))
+      sub_tris <- tris[tri_ok, , drop = FALSE]
+      idx0 <- sub_tris - 1L
+      meshes[[length(meshes) + 1L]] <- rayvertex::construct_mesh(
+        vertices = vertices, indices = idx0,
+        normals = smooth_normals, norm_indices = idx0,
+        texcoords = uv, tex_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", texture_location = tex_file, culling = "none"
+        )
+      )
+    }
+    if (any(!tri_ok)) {
+      sub_tris <- tris[!tri_ok, , drop = FALSE]
+      idx0 <- sub_tris - 1L
+      meshes[[length(meshes) + 1L]] <- rayvertex::construct_mesh(
+        vertices = vertices, indices = idx0,
+        normals = smooth_normals, norm_indices = idx0,
+        material = rayvertex::material_list(
+          type = "color", diffuse = scale$na_color, culling = "none"
+        )
+      )
+    }
+  } else {
+    if (!is.null(scale) && identical(scale$mode, "continuous")) {
+      vals <- as.numeric(panel$color)
+      v1 <- vals[tris[, 1L]]
+      v2 <- vals[tris[, 2L]]
+      v3 <- vals[tris[, 3L]]
+      f1 <- is.finite(v1); f2 <- is.finite(v2); f3 <- is.finite(v3)
+      cnt <- f1 + f2 + f3
+      tri_vals <- rep(NA_real_, nrow(tris))
+      has_val <- cnt > 0L
+      tri_vals[has_val] <- (ifelse(f1[has_val], v1[has_val], 0) +
+                            ifelse(f2[has_val], v2[has_val], 0) +
+                            ifelse(f3[has_val], v3[has_val], 0)) / cnt[has_val]
+      tri_colors <- cloud_point_colors(tri_vals, scale)
+    } else {
+      tri_colors <- colors[tris[, 1L]]
+      if (!is.null(scale$na_color)) {
+        miss <- tri_colors == scale$na_color
+        if (any(miss)) {
+          c2 <- colors[tris[miss, 2L]]
+          c3 <- colors[tris[miss, 3L]]
+          tri_colors[miss] <- ifelse(c2 != scale$na_color, c2, c3)
+        }
+      }
+    }
+    meshes <- build_grouped_tin_meshes(
+      vertices, tris, tri_colors, flat = flat, smooth_normals = smooth_normals
+    )
+  }
+
+  if (isTRUE(sides)) {
+    y_base <- (settings$zlim[1L] - mid_z) * z_scale
+    side_mesh <- build_surface_sides(vertices, tris, y_base, side_color)
+    if (!is.null(side_mesh)) meshes <- c(meshes, list(side_mesh))
+  }
+
+  rasterize_scene_buffers(meshes, camera, frame, resolution)
+}
+
+resample_grid_heights <- function(panel, x_rng, y_rng, nr_s, nc_s) {
+  z <- panel$z
+  nr <- nrow(z)
+  nc <- ncol(z)
+  dx_s <- diff(x_rng) / nc_s
+  dy_s <- diff(y_rng) / nr_s
+  xs <- x_rng[1L] + (seq_len(nc_s) - 0.5) * dx_s
+  ys <- y_rng[2L] - (seq_len(nr_s) - 0.5) * dy_s
+
+  x_span <- panel$x[nc] - panel$x[1L]
+  y_span <- panel$y[1L] - panel$y[nr]
+  c_pos <- if (x_span > 0) 1 + (xs - panel$x[1L]) / x_span * (nc - 1L) else rep(1, nc_s)
+  r_pos <- if (y_span > 0) 1 + (panel$y[1L] - ys) / y_span * (nr - 1L) else rep(1, nr_s)
+  c_pos <- pmin(pmax(c_pos, 1), nc)
+  r_pos <- pmin(pmax(r_pos, 1), nr)
+
+  c0 <- pmin(as.integer(floor(c_pos)), nc - 1L)
+  r0 <- pmin(as.integer(floor(r_pos)), nr - 1L)
+  c1 <- c0 + 1L
+  r1 <- r0 + 1L
+  fc <- rep(c_pos - c0, each = nr_s)
+  fr <- rep(r_pos - r0, times = nc_s)
+
+  r0_v <- rep(r0, times = nc_s); r1_v <- rep(r1, times = nc_s)
+  c0_v <- rep(c0, each = nr_s);  c1_v <- rep(c1, each = nr_s)
+  z00 <- z[r0_v + (c0_v - 1L) * nr]
+  z10 <- z[r1_v + (c0_v - 1L) * nr]
+  z01 <- z[r0_v + (c1_v - 1L) * nr]
+  z11 <- z[r1_v + (c1_v - 1L) * nr]
+
+  w00 <- (1 - fr) * (1 - fc) * is.finite(z00)
+  w10 <- fr * (1 - fc) * is.finite(z10)
+  w01 <- (1 - fr) * fc * is.finite(z01)
+  w11 <- fr * fc * is.finite(z11)
+  w_sum <- w00 + w10 + w01 + w11
+
+  out <- rep(NA_real_, nr_s * nc_s)
+  ok <- w_sum > 0
+  if (any(ok)) {
+    num <- ifelse(is.finite(z00[ok]), z00[ok], 0) * w00[ok] +
+           ifelse(is.finite(z10[ok]), z10[ok], 0) * w10[ok] +
+           ifelse(is.finite(z01[ok]), z01[ok], 0) * w01[ok] +
+           ifelse(is.finite(z11[ok]), z11[ok], 0) * w11[ok]
+    out[ok] <- num / w_sum[ok]
+  }
+  matrix(out, nrow = nr_s, ncol = nc_s)
+}
+
+rasterize_base_plane <- function(panel, settings, camera, frame, resolution,
+                                 base_color, base_shadow) {
+  if (identical(panel$type, "tin")) {
+    x_rng <- panel$x
+    y_rng <- panel$y
+  } else {
+    valid <- is.finite(panel$z)
+    x_rng <- range(panel$x[colSums(valid) > 0L])
+    y_rng <- range(panel$y[rowSums(valid) > 0L])
+  }
+  z_scale <- frame_z_scale(settings)
+  mid_z <- mean(settings$zlim)
+  y_base <- (settings$zlim[1L] - mid_z) * z_scale
+  cx <- settings$center[1L]
+  cy <- settings$center[2L]
+
+  bv <- rbind(
+    c(x_rng[1L] - cx, y_base, cy - y_rng[1L]),
+    c(x_rng[2L] - cx, y_base, cy - y_rng[1L]),
+    c(x_rng[2L] - cx, y_base, cy - y_rng[2L]),
+    c(x_rng[1L] - cx, y_base, cy - y_rng[2L])
+  )
+  bi <- rbind(c(0L, 1L, 2L), c(0L, 2L, 3L))
+  bn <- matrix(c(0, 1, 0), nrow = 4L, ncol = 3L, byrow = TRUE)
+
+  dx_span <- diff(x_rng)
+  dy_span <- diff(y_rng)
+  if (isTRUE(base_shadow) && dx_span > 0 && dy_span > 0) {
+    nr_s <- 160L
+    nc_s <- 160L
+    if (identical(panel$type, "tin")) {
+      verts <- panel$vertices
+      z_above <- pmax((verts$Z - settings$zlim[1L]) * z_scale, 0)
+      h_mat <- .Call(
+        C_rasterize_tin_heights,
+        as.double(verts$X), as.double(verts$Y), as.double(z_above),
+        panel$triangles,
+        as.double(x_rng[1L]), as.double(x_rng[2L]),
+        as.double(y_rng[1L]), as.double(y_rng[2L]),
+        nr_s, nc_s
+      )
+    } else {
+      z_grid <- resample_grid_heights(panel, x_rng, y_rng, nr_s, nc_s)
+      h_mat <- pmax((z_grid - settings$zlim[1L]) * z_scale, 0)
+    }
+    shadow <- .Call(
+      C_base_plane_shadow,
+      h_mat,
+      as.double(dx_span / nc_s),
+      as.double(dy_span / nr_s)
+    )
+    base_rgb <- as.numeric(grDevices::col2rgb(base_color)) / 255
+    img <- array(0, dim = c(nr_s, nc_s, 3L))
+    for (ch in 1:3) img[, , ch] <- base_rgb[ch] * shadow
+    tex_file <- tempfile(fileext = ".png")
+    on.exit(unlink(tex_file), add = TRUE)
+    png::writePNG(img, target = tex_file)
+    eps <- 1e-4
+    buv <- rbind(
+      c(eps, eps),
+      c(1 - eps, eps),
+      c(1 - eps, 1 - eps),
+      c(eps, 1 - eps)
+    )
+    mesh <- rayvertex::construct_mesh(
+      vertices = bv, indices = bi,
+      normals = bn, norm_indices = bi,
+      texcoords = buv, tex_indices = bi,
+      material = rayvertex::material_list(
+        type = "color", texture_location = tex_file, culling = "none"
+      )
+    )
+  } else {
+    mesh <- rayvertex::construct_mesh(
+      vertices = bv, indices = bi,
+      normals = bn, norm_indices = bi,
+      material = rayvertex::material_list(
+        type = "color", diffuse = base_color, culling = "none"
+      )
+    )
+  }
+
+  buffers <- rasterize_scene_buffers(list(mesh), camera, frame, resolution)
+  list(
+    r = buffers$r,
+    g = buffers$g,
+    b = buffers$b,
+    a = buffers$a,
+    positionz = buffers$positionz
   )
 }
 
-surface_hillshade <- function(buffers, camera, light_azimuth, light_elevation) {
+surface_hillshade <- function(buffers, camera, light_azimuth, light_elevation,
+                              shade_underside = FALSE) {
   occupied <- buffers$a > 0
   out <- matrix(1, nrow = nrow(occupied), ncol = ncol(occupied))
   pixels <- which(occupied)
@@ -663,12 +1086,57 @@ surface_hillshade <- function(buffers, camera, light_azimuth, light_elevation) {
   nx[!ok] <- 0; ny[!ok] <- 0; nz[!ok] <- 1
 
   # Flip normals when viewing the underside of a floating surface.
-  flip <- ifelse(nz < 0, -1, 1)
+  underside <- nz < 0
+  flip <- ifelse(underside, -1, 1)
   nx <- nx * flip; ny <- ny * flip; nz <- nz * flip
 
   ndotl <- pmax(nx * light_cam[1L] + ny * light_cam[2L] + nz * light_cam[3L], 0)
   nup <- pmax(nx * up_cam[1L] + ny * up_cam[2L] + nz * up_cam[3L], 0)
-  out[pixels] <- pmin(pmax(0.42 + 0.13 * nup + 0.45 * ndotl, 0), 1)
+  val <- pmin(pmax(0.42 + 0.13 * nup + 0.45 * ndotl, 0), 1)
+  if (isTRUE(shade_underside) && any(underside)) {
+    val[underside] <- val[underside] * 0.68
+  }
+  out[pixels] <- val
+  out
+}
+
+surface_clay_shade <- function(buffers, camera, light_azimuth, light_elevation) {
+  occupied <- buffers$a > 0
+  out <- matrix(1, nrow = nrow(occupied), ncol = ncol(occupied))
+  pixels <- which(occupied)
+  if (!length(pixels)) return(out)
+
+  to_cam <- function(az_deg, el_deg) {
+    az <- az_deg / 180
+    el <- el_deg / 180
+    w <- c(sinpi(az) * cospi(el), sinpi(el), -cospi(az) * cospi(el))
+    drop(camera$view[1:3, 1:3] %*% w)
+  }
+  l1 <- to_cam(light_azimuth, light_elevation)
+  l2 <- to_cam((light_azimuth + 120) %% 360, max(35, light_elevation - 5))
+  up_cam <- camera$view[1:3, 2L]
+
+  nx <- buffers$normalx[pixels]
+  ny <- buffers$normaly[pixels]
+  nz <- buffers$normalz[pixels]
+  len <- sqrt(nx^2 + ny^2 + nz^2)
+  ok <- is.finite(len) & len > .Machine$double.eps
+  nx[ok] <- nx[ok] / len[ok]
+  ny[ok] <- ny[ok] / len[ok]
+  nz[ok] <- nz[ok] / len[ok]
+  nx[!ok] <- 0; ny[!ok] <- 0; nz[!ok] <- 1
+
+  underside <- nz < 0
+  flip <- ifelse(underside, -1, 1)
+  nx <- nx * flip; ny <- ny * flip; nz <- nz * flip
+
+  ndotl1 <- pmax(nx * l1[1L] + ny * l1[2L] + nz * l1[3L], 0)
+  ndotl2 <- pmax(nx * l2[1L] + ny * l2[2L] + nz * l2[3L], 0)
+  nup <- pmax(nx * up_cam[1L] + ny * up_cam[2L] + nz * up_cam[3L], 0)
+
+  val <- 0.50 + 0.18 * nup + 0.38 * ndotl1 + 0.10 * ndotl2
+  if (any(underside)) val[underside] <- val[underside] * 0.62
+  out[pixels] <- pmin(pmax(val, 0), 1)
   out
 }
 
@@ -690,45 +1158,82 @@ surface_rayshader_shadow <- function(panel, light_azimuth, light_elevation, z_sc
 }
 
 render_surface_buffers <- function(panel, colors, settings, camera, frame, resolution,
-                                   surface_options, edl_strength) {
+                                   surface_options, edl_strength, scale = NULL) {
   shading <- surface_options$shading
-  shadow <- if (shading == "rayshader") {
-    surface_rayshader_shadow(
-      panel, surface_options$light_azimuth, surface_options$light_elevation,
-      frame_z_scale(settings)
+  flat <- isTRUE(surface_options$flat)
+  is_tin <- identical(panel$type, "tin")
+  if (is_tin) {
+    if (identical(shading, "rayshader")) {
+      stop('`shading = "rayshader"` is only supported for regular-grid surfaces; use "clay", "combined", or "hillshade" for TIN surfaces.',
+           call. = FALSE)
+    }
+    buffers <- rasterize_tin_mesh(
+      panel, colors, settings, camera, frame, resolution,
+      sides = surface_options$sides, side_color = surface_options$side_color,
+      flat = flat, constant_color = surface_options$color, scale = scale
+    )
+  } else {
+    shadow <- if (shading == "rayshader") {
+      surface_rayshader_shadow(
+        panel, surface_options$light_azimuth, surface_options$light_elevation,
+        frame_z_scale(settings)
+      )
+    }
+    buffers <- rasterize_surface_mesh(
+      panel, colors, settings, camera, frame, resolution,
+      sides = surface_options$sides, side_color = surface_options$side_color,
+      shadow = shadow, flat = flat, constant_color = surface_options$color
     )
   }
-  buffers <- rasterize_surface_mesh(
-    panel, colors, settings, camera, frame, resolution,
-    sides = surface_options$sides, side_color = surface_options$side_color,
-    shadow = shadow
-  )
+
   shade <- 1
-  if (shading %in% c("hillshade", "combined", "rayshader")) {
-    shade <- surface_hillshade(
+  if (identical(shading, "clay")) {
+    shade <- surface_clay_shade(
       buffers, camera, surface_options$light_azimuth, surface_options$light_elevation
     )
+    if (edl_strength > 0) {
+      depth <- if (frame$fov == 0) buffers$depth else buffers$linear_depth
+      edl <- eye_dome_shade(depth, buffers$a > 0, frame$side, min(edl_strength, 8))
+      shade <- pmin(shade * (0.64 + 0.36 * edl) * 1.08, 1)
+    }
+  } else {
+    if (shading %in% c("hillshade", "combined", "rayshader")) {
+      shade <- surface_hillshade(
+        buffers, camera, surface_options$light_azimuth, surface_options$light_elevation,
+        shade_underside = flat
+      )
+    }
+    if (shading %in% c("edl", "combined") && edl_strength > 0) {
+      depth <- if (frame$fov == 0) buffers$depth else buffers$linear_depth
+      edl <- eye_dome_shade(depth, buffers$a > 0, frame$side, edl_strength)
+      shade <- shade * edl
+    }
   }
-  if (shading %in% c("edl", "combined") && edl_strength > 0) {
-    depth <- if (frame$fov == 0) buffers$depth else buffers$linear_depth
-    edl <- eye_dome_shade(depth, buffers$a > 0, frame$side, edl_strength)
-    shade <- shade * edl
-  }
+
   alpha <- if (is.null(surface_options$alpha)) 1 else surface_options$alpha
-  list(
+  surface_buf <- list(
     r = buffers$r * shade,
     g = buffers$g * shade,
     b = buffers$b * shade,
     a = buffers$a * alpha,
     positionz = buffers$positionz
   )
+  if (isTRUE(surface_options$base_plane)) {
+    base_buf <- rasterize_base_plane(
+      panel, settings, camera, frame, resolution,
+      base_color = surface_options$base_color,
+      base_shadow = surface_options$base_shadow
+    )
+    return(list(base_buf, surface_buf))
+  }
+  list(surface_buf)
 }
 
 render_surface_layer <- function(panel, colors, settings, camera, frame, resolution,
-                                 surface_options, edl_strength) {
-  buffers <- render_surface_buffers(
+                                 surface_options, edl_strength, scale = NULL) {
+  bufs <- render_surface_buffers(
     panel, colors, settings, camera, frame, resolution,
-    surface_options, edl_strength
+    surface_options, edl_strength, scale = scale
   )
-  cloud_rgba(buffers, shade = 1)
+  if (length(bufs) == 1L) cloud_rgba(bufs[[1L]], shade = 1) else composite_scene_layers(bufs)
 }

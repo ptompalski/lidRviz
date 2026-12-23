@@ -57,10 +57,15 @@
 #' @param shading Surface shading mode for \code{surface_style()}:
 #'   \code{"hillshade"} (default, directional diffuse lighting from surface
 #'   normals), \code{"combined"} (directional hillshade plus Eye-Dome
-#'   Lighting), \code{"edl"} (Eye-Dome Lighting only), \code{"rayshader"}
-#'   (directional hillshade plus ray-traced cast shadows and sky ambient
-#'   occlusion via optional package \pkg{rayshader}), or \code{"none"}
-#'   (unshaded palette colours).
+#'   Lighting), \code{"clay"} (matte studio lighting with bright highlights,
+#'   shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
+#'   solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
+#'   only), \code{"rayshader"} (directional hillshade plus ray-traced cast
+#'   shadows and sky ambient occlusion via optional package \pkg{rayshader};
+#'   regular-grid surfaces only), or \code{"none"} (unshaded palette colours).
+#' @param flat Logical; if \code{TRUE}, use per-triangle (flat) normals so
+#'   individual triangular facets appear crisp instead of smoothly blended.
+#'   Defaults to \code{FALSE}.
 #' @param light_azimuth Illumination azimuth in degrees clockwise from north
 #'   (0 to 360) for surface hillshading. Defaults to 225 (southwest, upper-left
 #'   relative to the default camera).
@@ -71,6 +76,14 @@
 #'   Defaults to \code{FALSE}.
 #' @param side_color Single opaque R colour for the side walls when
 #'   \code{sides = TRUE}. Defaults to \code{"#E8EBEF"}.
+#' @param base_plane Logical; if \code{TRUE}, draw a flat horizontal reference
+#'   plane at the bottom of the frame (\code{zlim[1]}) beneath the surface
+#'   footprint. Defaults to \code{FALSE}.
+#' @param base_color Single opaque R colour for the base plane when
+#'   \code{base_plane = TRUE}. Defaults to \code{"#7E828A"}.
+#' @param base_shadow Logical; if \code{TRUE} (the default) and
+#'   \code{base_plane = TRUE}, shade the base plane with a smooth soft ambient
+#'   occlusion shadow cast by the surface above it.
 #' @param z_scale Positive vertical exaggeration factor (default 1). Scales
 #'   the displayed vertical dimension of all layers and the frame while keeping
 #'   Z axis tick labels in true metres. Prefer setting \code{z_scale} in
@@ -132,15 +145,19 @@ point_style <- function(size_px = NULL, color = NULL, color_by = NULL,
 #' @export
 surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
                           color_range = NULL, palette = NULL, alpha = NULL,
-                          guide = NULL, shading = NULL, light_azimuth = NULL,
-                          light_elevation = NULL, sides = NULL,
-                          side_color = NULL, z_scale = NULL) {
+                          guide = NULL, shading = NULL, flat = NULL,
+                          light_azimuth = NULL, light_elevation = NULL,
+                          sides = NULL, side_color = NULL, base_plane = NULL,
+                          base_color = NULL, base_shadow = NULL, z_scale = NULL) {
   check_cloud_component(guide, "color_guide", "guide")
   if (!is.null(color)) color <- check_constant_color(color)
   check_color_conflicts(color, color_by, color_mode, color_range, palette, guide)
   if (!is.null(alpha)) check_cloud_alpha(alpha)
   if (!is.null(shading)) {
-    shading <- match.arg(shading, c("hillshade", "combined", "edl", "rayshader", "none"))
+    shading <- match.arg(shading, c("hillshade", "combined", "clay", "edl", "rayshader", "none"))
+  }
+  if (!is.null(flat) && !identical(flat, TRUE) && !identical(flat, FALSE)) {
+    stop("`flat` must be TRUE or FALSE.", call. = FALSE)
   }
   if (!is.null(light_azimuth)) check_cloud_number(light_azimuth, "light_azimuth", 0, 360)
   if (!is.null(light_elevation)) check_cloud_number(light_elevation, "light_elevation", 0, 90)
@@ -151,12 +168,23 @@ surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
     side_color <- opaque_point_palette(side_color)
     if (length(side_color) != 1L) stop("`side_color` must be a single colour.", call. = FALSE)
   }
+  if (!is.null(base_plane) && !identical(base_plane, TRUE) && !identical(base_plane, FALSE)) {
+    stop("`base_plane` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.null(base_color)) {
+    base_color <- opaque_point_palette(base_color)
+    if (length(base_color) != 1L) stop("`base_color` must be a single colour.", call. = FALSE)
+  }
+  if (!is.null(base_shadow) && !identical(base_shadow, TRUE) && !identical(base_shadow, FALSE)) {
+    stop("`base_shadow` must be TRUE or FALSE.", call. = FALSE)
+  }
   if (!is.null(z_scale)) check_cloud_number(z_scale, "z_scale", .Machine$double.eps, Inf)
   cloud_component("surface_style", color = color, color_by = color_by,
                   color_mode = color_mode, color_range = color_range, palette = palette,
-                  alpha = alpha, guide = guide, shading = shading,
+                  alpha = alpha, guide = guide, shading = shading, flat = flat,
                   light_azimuth = light_azimuth, light_elevation = light_elevation,
-                  sides = sides, side_color = side_color, z_scale = z_scale)
+                  sides = sides, side_color = side_color, base_plane = base_plane,
+                  base_color = base_color, base_shadow = base_shadow, z_scale = z_scale)
 }
 
 #' @rdname plot_components

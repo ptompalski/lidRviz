@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_surface.R
 \name{plot_surface}
 \alias{plot_surface}
-\title{Render a 3D surface model (DEM, DSM, or CHM)}
+\title{Render a 3D surface model (DEM, DSM, CHM, or TIN)}
 \usage{
 plot_surface(
   data,
@@ -18,9 +18,10 @@ plot_surface(
 \item{data}{A \pkg{terra} \code{SpatRaster} (single-layer, or multi-layer
 when colouring by a second layer or faceting with
 \code{facet_by("layer")}), a numeric matrix (rows north-to-south, columns
-west-to-east, 1 m cells), or a regular-grid data frame with numeric
-\code{X}, \code{Y}, and \code{Z} columns in metres. Missing cells
-(\code{NA}) are omitted cleanly.}
+west-to-east, 1 m cells), a regular-grid data frame with numeric
+\code{X}, \code{Y}, and \code{Z} columns in metres, or a
+\code{"lidRviz_tin"} object created by \code{\link{surface_tin}()}.
+Missing cells (\code{NA}) on regular grids are omitted cleanly.}
 
 \item{surface, camera, axes, render, frame}{Optional reusable settings from
 \code{\link{surface_style}()}, \code{\link{camera_view}()},
@@ -40,9 +41,12 @@ A \pkg{grid} grob of class \code{"lidRviz_plot"} containing the
 Render a static triangulated surface model with numeric axis ticks in metres
 and the same camera, framing, colour guide, and export pipeline as
 \code{\link{plot_cloud}()}. Accepts a \pkg{terra} \code{SpatRaster}, a
-numeric matrix, or a regular-grid data frame with \code{X}, \code{Y}, and
-\code{Z} columns. By default, surfaces are shaded with directional
-hillshading from smooth surface normals.
+numeric matrix, a regular-grid data frame with \code{X}, \code{Y}, and
+\code{Z} columns, or a triangulated irregular network created with
+\code{\link{surface_tin}()}. By default, surfaces are shaded with
+directional hillshading from smooth surface normals; use
+\code{surface_style(flat = TRUE, shading = "clay", base_plane = TRUE)} for a
+crisp faceted matte surface floating above a softly shadowed base plane.
 }
 \details{
 Unlike \code{\link{plot_cloud}()}, \code{plot_surface()} does not require
