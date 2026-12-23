@@ -223,10 +223,10 @@ grid cell (`res`) and dropping low returns (`min_z`) or long boundary
 triangles (`max_edge`). Combine `flat = TRUE` (per-triangle faceted
 normals), `shading = "matte"`, and `base_plane = TRUE` (a floating-sheet
 horizontal reference plane with a soft under-surface shadow) on either a
-regular-grid CHM or a `surface_tin()` mesh, adjust illumination with
-`light_azimuth` and `light_elevation`, and use
-`plot_frame(z_scale = ...)` for vertical exaggeration while keeping Z
-tick labels in true metres.
+regular-grid CHM or a `surface_tin()` mesh, adjust illumination and
+contrast with `light_azimuth`, `light_elevation`, and
+`shading_strength`, and use `plot_frame(z_scale = ...)` for vertical
+exaggeration while keeping Z tick labels in true metres.
 
 ![](docs/plot-surface-shading.png)
 

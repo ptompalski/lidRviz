@@ -127,9 +127,9 @@ add_cloud <- function(scene, data, style = NULL, size_px = NULL, color = NULL,
 add_surface <- function(scene, data, style = NULL, color = NULL,
                         color_by = NULL, color_mode = NULL, color_range = NULL,
                         palette = NULL, alpha = NULL, guide = NULL,
-                        shading = NULL, flat = NULL, light_azimuth = NULL,
-                        light_elevation = NULL, sides = NULL,
-                        side_color = NULL, base_plane = NULL,
+                        shading = NULL, shading_strength = NULL, flat = NULL,
+                        light_azimuth = NULL, light_elevation = NULL,
+                        sides = NULL, side_color = NULL, base_plane = NULL,
                         base_color = NULL, base_shadow = NULL) {
   scene <- as_lidRviz_scene(scene)
   check_surface_input(data)
@@ -137,16 +137,18 @@ add_surface <- function(scene, data, style = NULL, color = NULL,
   inline <- surface_style(
     color = color, color_by = color_by, color_mode = color_mode,
     color_range = color_range, palette = palette, alpha = alpha, guide = guide,
-    shading = shading, flat = flat, light_azimuth = light_azimuth,
-    light_elevation = light_elevation, sides = sides, side_color = side_color,
-    base_plane = base_plane, base_color = base_color, base_shadow = base_shadow
+    shading = shading, shading_strength = shading_strength, flat = flat,
+    light_azimuth = light_azimuth, light_elevation = light_elevation,
+    sides = sides, side_color = side_color, base_plane = base_plane,
+    base_color = base_color, base_shadow = base_shadow
   )
   defaults <- list(
     color = NULL, color_by = "Z", color_mode = "auto", color_range = NULL,
     palette = NULL, alpha = 1, guide = NULL, shading = "hillshade",
-    flat = FALSE, light_azimuth = 225, light_elevation = 45, sides = FALSE,
-    side_color = "#E8EBEF", base_plane = FALSE, base_color = "#7E828A",
-    base_shadow = TRUE, z_scale = NULL
+    shading_strength = 1, flat = FALSE, light_azimuth = 225,
+    light_elevation = 45, sides = FALSE, side_color = "#E8EBEF",
+    base_plane = FALSE, base_color = "#7E828A", base_shadow = TRUE,
+    z_scale = NULL
   )
   options <- merge_layer_style(defaults, style, inline)
   if (identical(options$shading, "rayshader")) {

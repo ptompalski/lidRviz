@@ -41,6 +41,7 @@ add_surface(
   alpha = NULL,
   guide = NULL,
   shading = NULL,
+  shading_strength = NULL,
   flat = NULL,
   light_azimuth = NULL,
   light_elevation = NULL,
@@ -168,9 +169,13 @@ normals), \code{"combined"} (directional hillshade plus Eye-Dome
 Lighting), \code{"matte"} (soft studio lighting with bright highlights,
 shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
 solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
-only), \code{"rayshader"} (directional hillshade plus ray-traced cast
-shadows and sky ambient occlusion via optional package \pkg{rayshader};
-regular-grid surfaces only), or \code{"none"} (unshaded palette colours).}
+only), \code{"rayshader"} (additive sky ambient occlusion and ray-traced
+cast shadows via optional package \pkg{rayshader}; regular-grid surfaces
+only), or \code{"none"} (unshaded palette colours).}
+
+\item{shading_strength}{Numeric shading intensity multiplier in
+\code{[0, 3]} (default 1). Values below 1 soften shadows and keep colours
+brighter; values above 1 deepen shadow contrast; 0 disables shading.}
 
 \item{flat}{Logical; if \code{TRUE}, use per-triangle (flat) normals so
 individual triangular facets appear crisp instead of smoothly blended.

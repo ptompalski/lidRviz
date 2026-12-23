@@ -42,6 +42,8 @@ test_that("invalid surface inputs, style options, and framing are rejected", {
   expect_error(plot_surface(mat, frame = plot_frame(zlim = c(451, 455))), "must contain all Z values")
 
   expect_error(surface_style(shading = "bogus"), "should be one of")
+  expect_error(surface_style(shading_strength = -0.1), "from 0 to 3")
+  expect_error(surface_style(shading_strength = 3.5), "from 0 to 3")
   expect_error(surface_style(light_azimuth = -1), "from 0 to 360")
   expect_error(surface_style(light_elevation = 95), "from 0 to 90")
   expect_error(surface_style(sides = "yes"), "TRUE or FALSE")
@@ -266,6 +268,66 @@ test_that("rayshader shading adds cast shadows and ambient occlusion when instal
   r_rs2 <- as.vector(surface_raster_layer(p_rs2))
   expect_false(identical(r_hill, r_rs1))
   expect_false(identical(r_rs1, r_rs2))
+
+  # Rayshader works cleanly with side walls, constant colour, and NA corners
+  mat_na <- mat
+  mat_na[1, 1] <- NA
+  p_rs_sides <- plot_surface(
+    mat_na, render = render, frame = plot_frame(zlim = c(-2, 12)),
+    surface = surface_style(color = "#D8DCE2", shading = "rayshader",
+                            sides = TRUE, light_elevation = 30)
+  )
+  expect_s3_class(p_rs_sides, "lidRviz_plot")
+
+  # shading_strength controls rayshader shadow depth cleanly
+  mean_lum <- function(plot) {
+    rgba <- grDevices::col2rgb(as.vector(surface_raster_layer(plot)), alpha = TRUE)
+    occ <- rgba[4L, ] > 0L
+    mean((0.2126 * rgba[1L, occ] + 0.7152 * rgba[2L, occ] + 0.0722 * rgba[3L, occ]) / 255)
+  }
+  p_rs_soft <- plot_surface(mat, render = render,
+                            surface = surface_style(shading = "rayshader",
+                                                    shading_strength = 0.5,
+                                                    light_elevation = 30))
+  p_rs_deep <- plot_surface(mat, render = render,
+                            surface = surface_style(shading = "rayshader",
+                                                    shading_strength = 2,
+                                                    light_elevation = 30))
+  expect_gt(mean_lum(p_rs_soft), mean_lum(p_rs1))
+  expect_gt(mean_lum(p_rs1), mean_lum(p_rs_deep))
+})
+
+test_that("shading_strength scales surface shading intensity monotonically", {
+  render <- render_options(panel_px = 128)
+  mat <- small_dem_matrix(offset = 0)
+  mean_lum <- function(plot) {
+    rgba <- grDevices::col2rgb(as.vector(surface_raster_layer(plot)), alpha = TRUE)
+    occ <- rgba[4L, ] > 0L
+    mean((0.2126 * rgba[1L, occ] + 0.7152 * rgba[2L, occ] + 0.0722 * rgba[3L, occ]) / 255)
+  }
+
+  p_none <- plot_surface(mat, render = render, surface = surface_style(shading = "none"))
+  p_zero <- plot_surface(mat, render = render,
+                         surface = surface_style(shading = "combined", shading_strength = 0))
+  expect_identical(as.vector(surface_raster_layer(p_none)),
+                   as.vector(surface_raster_layer(p_zero)))
+
+  for (mode in c("hillshade", "combined", "matte")) {
+    p_soft <- plot_surface(mat, render = render,
+                           surface = surface_style(shading = mode, shading_strength = 0.5))
+    p_def <- plot_surface(mat, render = render,
+                          surface = surface_style(shading = mode, shading_strength = 1))
+    p_deep <- plot_surface(mat, render = render,
+                           surface = surface_style(shading = mode, shading_strength = 2))
+    expect_gt(mean_lum(p_soft), mean_lum(p_def))
+    expect_gt(mean_lum(p_def), mean_lum(p_deep))
+  }
+
+  p_scene <- lidRviz(render = render) |>
+    add_surface(mat, shading = "hillshade", shading_strength = 0) |>
+    render_scene()
+  expect_identical(as.vector(surface_raster_layer(p_none)),
+                   as.vector(surface_raster_layer(p_scene)))
 })
 
 test_that("surface_tin builds valid TINs with decimation, filtering, and custom triangles", {

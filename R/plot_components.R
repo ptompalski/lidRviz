@@ -60,9 +60,12 @@
 #'   Lighting), \code{"matte"} (soft studio lighting with bright highlights,
 #'   shaded undersides, and subtle Eye-Dome Lighting crease depth, suited to
 #'   solid light colours and faceted surfaces), \code{"edl"} (Eye-Dome Lighting
-#'   only), \code{"rayshader"} (directional hillshade plus ray-traced cast
-#'   shadows and sky ambient occlusion via optional package \pkg{rayshader};
-#'   regular-grid surfaces only), or \code{"none"} (unshaded palette colours).
+#'   only), \code{"rayshader"} (additive sky ambient occlusion and ray-traced
+#'   cast shadows via optional package \pkg{rayshader}; regular-grid surfaces
+#'   only), or \code{"none"} (unshaded palette colours).
+#' @param shading_strength Numeric shading intensity multiplier in
+#'   \code{[0, 3]} (default 1). Values below 1 soften shadows and keep colours
+#'   brighter; values above 1 deepen shadow contrast; 0 disables shading.
 #' @param flat Logical; if \code{TRUE}, use per-triangle (flat) normals so
 #'   individual triangular facets appear crisp instead of smoothly blended.
 #'   Defaults to \code{FALSE}.
@@ -145,9 +148,10 @@ point_style <- function(size_px = NULL, color = NULL, color_by = NULL,
 #' @export
 surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
                           color_range = NULL, palette = NULL, alpha = NULL,
-                          guide = NULL, shading = NULL, flat = NULL,
-                          light_azimuth = NULL, light_elevation = NULL,
-                          sides = NULL, side_color = NULL, base_plane = NULL,
+                          guide = NULL, shading = NULL, shading_strength = NULL,
+                          flat = NULL, light_azimuth = NULL,
+                          light_elevation = NULL, sides = NULL,
+                          side_color = NULL, base_plane = NULL,
                           base_color = NULL, base_shadow = NULL, z_scale = NULL) {
   check_cloud_component(guide, "color_guide", "guide")
   if (!is.null(color)) color <- check_constant_color(color)
@@ -156,6 +160,7 @@ surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
   if (!is.null(shading)) {
     shading <- match.arg(shading, c("hillshade", "combined", "matte", "edl", "rayshader", "none"))
   }
+  if (!is.null(shading_strength)) check_cloud_number(shading_strength, "shading_strength", 0, 3)
   if (!is.null(flat) && !identical(flat, TRUE) && !identical(flat, FALSE)) {
     stop("`flat` must be TRUE or FALSE.", call. = FALSE)
   }
@@ -181,7 +186,8 @@ surface_style <- function(color = NULL, color_by = NULL, color_mode = NULL,
   if (!is.null(z_scale)) check_cloud_number(z_scale, "z_scale", .Machine$double.eps, Inf)
   cloud_component("surface_style", color = color, color_by = color_by,
                   color_mode = color_mode, color_range = color_range, palette = palette,
-                  alpha = alpha, guide = guide, shading = shading, flat = flat,
+                  alpha = alpha, guide = guide, shading = shading,
+                  shading_strength = shading_strength, flat = flat,
                   light_azimuth = light_azimuth, light_elevation = light_elevation,
                   sides = sides, side_color = side_color, base_plane = base_plane,
                   base_color = base_color, base_shadow = base_shadow, z_scale = z_scale)
